@@ -107,7 +107,7 @@ export default function AdminReviewsPage() {
         {message && !data ? (
           <ErrorState message={message} onRetry={reload} />
         ) : (
-          <DataTable columns={columns} rows={rows} loading={loading && !data} emptyTitle="No reviews to show" />
+          <DataTable columns={columns} rows={rows} searchLabel="Search reviews" searchText={(r) => [r.review, r.product?.name, r.user?.name, r.user?.email].join(" ")} loading={loading && !data} emptyTitle="No reviews to show" />
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { Prisma } from "@ecommerce/database";
 import { CartItemInput } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
+import { activeSalePrices } from "./flash-sale.service";
 
 /** Works with both the global client and an interactive transaction client. */
 export type Db = Prisma.TransactionClient;
@@ -79,6 +80,7 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   const now = new Date();
+  const sale = await activeSalePrices(db, now);
 
   const lines = items.map((item): PricedLine => {
     const product = byId.get(item.productId);
@@ -86,7 +88,7 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
       throw AppError.badRequest("One or more items in your cart are no longer available");
     }
 
-    const unitPriceCents = effectivePriceCents(product, now);
+    const unitPriceCents = sale.get(product.id)?.cents ?? effectivePriceCents(product, now);
 
     // Resolve the selected option per variant group; fall back to the default option.
     const chosen: PricedLine["variants"] = {};

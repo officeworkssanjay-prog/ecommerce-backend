@@ -7,6 +7,8 @@ export interface TrackedOrder {
   paymentStatus: "UNPAID" | "PAID";
   createdAt: string;
   updatedAt: string;
+  courierName?: string | null;
+  trackingNumber?: string | null;
   orderProducts: { productName: string; qty: number; unitPrice: number }[];
 }
 

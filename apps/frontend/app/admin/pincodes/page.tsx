@@ -65,7 +65,7 @@ export default function PincodesPage() {
       {error ? (
         <ErrorState message={message} onRetry={reload} />
       ) : (
-        <DataTable columns={columns} rows={data} loading={loading} emptyTitle="No pincodes" emptyDescription="Add a pincode to start restricting delivery to serviceable areas." />
+        <DataTable columns={columns} rows={data} searchLabel="Pincode, city or state" searchText={(p) => [p.pincode, p.city, p.state].join(" ")} loading={loading} emptyTitle="No pincodes" emptyDescription="Add a pincode to start restricting delivery to serviceable areas." />
       )}
       {editing && (
         <PincodeForm

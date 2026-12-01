@@ -43,6 +43,13 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
   const canMarkPaid = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID" && order.orderStatus !== "CANCELED";
   const addr = order.orderAddress;
   const coupon = order.coupon;
+  const extras: [string, number][] = [
+    [`Coupon ${coupon?.code ?? ""}`.trim(), -Number(coupon?.calculatedDiscount ?? 0)],
+    ["Prepaid discount", -Number(order.prepaidDiscount ?? 0)],
+    ["Shipping", Number(order.shippingMethod?.cost ?? 0)],
+    ["COD fee", Number(order.codFee ?? 0)],
+    ["Gift wrap", Number(order.giftWrapFee ?? 0)],
+  ];
 
   const close = () => {
     setNext("");
@@ -156,6 +163,14 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
                 <td colSpan={3} className="px-3 py-2 text-right text-ink/60">Subtotal</td>
                 <td className="px-3 py-2 text-right">{formatMoney(order.subTotal)}</td>
               </tr>
+              {extras
+                .filter(([, amount]) => amount !== 0)
+                .map(([label, amount]) => (
+                  <tr key={label}>
+                    <td colSpan={3} className="px-3 py-1 text-right text-ink/60">{label}</td>
+                    <td className="px-3 py-1 text-right">{formatMoney(amount)}</td>
+                  </tr>
+                ))}
               <tr>
                 <td colSpan={3} className="px-3 py-2 text-right font-semibold">Total</td>
                 <td className="px-3 py-2 text-right font-semibold">{formatMoney(order.amount)}</td>

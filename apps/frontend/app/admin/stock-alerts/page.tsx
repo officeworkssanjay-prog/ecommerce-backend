@@ -21,7 +21,7 @@ export default function StockAlertsPage() {
   return (
     <div>
       <PageHeader title="Stock alerts" description="Customers who asked to hear when a sold-out product is back." />
-      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable columns={columns} rows={data} loading={loading} emptyTitle="No stock alerts" emptyDescription="Requests from sold-out product pages will appear here." />}
+      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable columns={columns} rows={data} searchLabel="Email or product" searchText={(r) => [r.email, r.product.name].join(" ")} loading={loading} emptyTitle="No stock alerts" emptyDescription="Requests from sold-out product pages will appear here." />}
     </div>
   );
 }

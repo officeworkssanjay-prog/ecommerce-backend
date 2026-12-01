@@ -5,7 +5,9 @@ import { ProductFilterInput } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
 import { checkPincode } from "../services/pincode.service";
+import { SalePrice, activeSalePrices, withSalePrice } from "../services/flash-sale.service";
 import { effectivePriceCents } from "../services/pricing.service";
+import { correctSpelling, searchWhere } from "../services/search.service";
 import { publicSubject } from "../services/password-reset.service";
 
 /** Options in the order the admin arranged them. */
@@ -32,13 +34,13 @@ const listInclude = {
 } satisfies Prisma.ProductInclude;
 
 /** One page of matches ordered by the price charged now. Prisma can't order by that, so ids are sorted here. */
-async function findProductsByPrice(where: Prisma.ProductWhereInput, dir: 1 | -1, now: Date, page: number, limit: number) {
+async function findProductsByPrice(where: Prisma.ProductWhereInput, dir: 1 | -1, now: Date, sale: Map<string, SalePrice>, page: number, limit: number) {
   const rows = await prisma.product.findMany({
     where,
     select: { id: true, price: true, offerPrice: true, offerStartDate: true, offerEndDate: true, createdAt: true },
   });
   const ids = rows
-    .map((p) => ({ id: p.id, cents: effectivePriceCents(p, now), created: p.createdAt.getTime() }))
+    .map((p) => ({ id: p.id, cents: sale.get(p.id)?.cents ?? effectivePriceCents(p, now), created: p.createdAt.getTime() }))
     .sort((a, b) => dir * (a.cents - b.cents) || b.created - a.created || a.id.localeCompare(b.id))
     .slice((page - 1) * limit, page * limit)
     .map((p) => p.id);
@@ -53,7 +55,7 @@ export class StorefrontController {
    */
   static async getHomeData(req: Request, res: Response) {
     try {
-      const [sliders, categories, flashSale, brands, newArrivals, featuredProducts, bestSellers] =
+      const [sliders, categories, flashSale, brands, newArrivals, featuredProducts, bestSellers, sale] =
         await Promise.all([
           prisma.slider.findMany({
             where: { status: true },
@@ -75,7 +77,7 @@ export class StorefrontController {
             },
             include: {
               products: {
-                where: { status: true, showAtHome: true },
+                where: { status: true, showAtHome: true, product: { status: true } },
                 include: {
                   product: {
                     include: {
@@ -107,18 +109,20 @@ export class StorefrontController {
             take: 4,
             orderBy: { createdAt: "desc" },
           }),
+          activeSalePrices(prisma, new Date()),
         ]);
+      const priced = <T extends Parameters<typeof withSalePrice>[0]>(list: T[]) => list.map((p) => withSalePrice(p, sale));
 
       return res.json({
         success: true,
         data: {
           sliders,
           categories,
-          flashSale,
+          flashSale: flashSale && { ...flashSale, products: flashSale.products.map((i) => ({ ...i, product: withSalePrice(i.product, sale) })) },
           brands,
-          newArrivals,
-          featuredProducts,
-          bestSellers,
+          newArrivals: priced(newArrivals),
+          featuredProducts: priced(featuredProducts),
+          bestSellers: priced(bestSellers),
         },
       });
     } catch (error: any) {
@@ -135,18 +139,10 @@ export class StorefrontController {
       const { page, limit, sort, search, category, subCategory, childCategory, brand, minPrice, maxPrice, sale, size } = query;
 
       const now = new Date();
+      const salePrices = await activeSalePrices(prisma, now);
+      const onSale = [...salePrices.keys()];
       const and: Prisma.ProductWhereInput[] = [];
-      const where: Prisma.ProductWhereInput = {
-        status: true,
-        AND: and,
-      };
-
-      if (search) {
-        where.OR = [
-          { name: { contains: search, mode: "insensitive" } },
-          { shortDescription: { contains: search, mode: "insensitive" } },
-        ];
-      }
+      const where: Prisma.ProductWhereInput = { status: true };
 
       if (category) {
         where.category = { slug: category };
@@ -161,13 +157,23 @@ export class StorefrontController {
       if (minPrice !== undefined || maxPrice !== undefined) {
         // Filters on the price actually charged: the offer price while the offer runs, else the list price
         const range = { gte: minPrice, lte: maxPrice };
+        const inRange = onSale.filter((id) => {
+          const price = salePrices.get(id)!.cents / 100;
+          return price >= (minPrice ?? 0) && price <= (maxPrice ?? Infinity);
+        });
         and.push({
-          OR: [{ AND: [offerActive(now), { offerPrice: range }] }, { AND: [offerInactive(now), { price: range }] }],
+          OR: [
+            { id: { in: inRange } },
+            {
+              id: { notIn: onSale },
+              OR: [{ AND: [offerActive(now), { offerPrice: range }] }, { AND: [offerInactive(now), { price: range }] }],
+            },
+          ],
         });
       }
 
       // "Sale": a valid offer price right now
-      if (sale) and.push(offerActive(now));
+      if (sale) and.push({ OR: [{ id: { in: onSale } }, offerActive(now)] });
 
       // e.g. bangle size "2.4": products offering that option in any variant group
       if (size) {
@@ -179,19 +185,34 @@ export class StorefrontController {
       // "recommended" / "popular" = most ordered first, newest as the tie-breaker
       if (sort === "recommended" || sort === "popular") orderBy = [{ orderProducts: { _count: "desc" } }, { createdAt: "desc" }, { id: "asc" }];
 
-      const findPage = async () => {
+      const findPage = async (text?: string) => {
+        const match: Prisma.ProductWhereInput = { ...where, AND: text ? [...and, ...searchWhere(text)] : and };
+        if (byPrice) return findProductsByPrice(match, sort === "price_low" ? 1 : -1, now, salePrices, page, limit);
         const [total, products] = await Promise.all([
-          prisma.product.count({ where }),
-          prisma.product.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy, include: listInclude }),
+          prisma.product.count({ where: match }),
+          prisma.product.findMany({ where: match, skip: (page - 1) * limit, take: limit, orderBy, include: listInclude }),
         ]);
         return { total, products };
       };
-      const { total, products } = byPrice ? await findProductsByPrice(where, sort === "price_low" ? 1 : -1, now, page, limit) : await findPage();
+      let result = await findPage(search);
+      // Nothing found: try again with misspelt words corrected
+      let correctedSearch: string | null = null;
+      if (search && result.total === 0) {
+        const corrected = await correctSpelling(prisma, search);
+        const retry = corrected ? await findPage(corrected) : null;
+        if (retry && retry.total > 0) {
+          result = retry;
+          correctedSearch = corrected;
+        }
+      }
+      const { total } = result;
+      const products = result.products.map((p) => withSalePrice(p, salePrices));
 
       return res.json({
         success: true,
         data: {
           products,
+          correctedSearch,
           pagination: {
             page,
             limit,
@@ -237,7 +258,7 @@ export class StorefrontController {
         return res.status(404).json({ success: false, message: "Product not found" });
       }
 
-      return res.json({ success: true, data: product });
+      return res.json({ success: true, data: withSalePrice(product, await activeSalePrices(prisma, new Date())) });
     } catch (error: any) {
       throw error;
     }
@@ -248,11 +269,12 @@ export class StorefrontController {
    */
   static async getFlashSale(req: Request, res: Response) {
     try {
+      const now = new Date();
       const flashSale = await prisma.flashSale.findFirst({
-        where: { endDate: { gt: new Date() } },
+        where: { endDate: { gt: now } },
         include: {
           products: {
-            where: { status: true },
+            where: { status: true, product: { status: true } },
             include: {
               product: {
                 include: {
@@ -266,7 +288,9 @@ export class StorefrontController {
         },
       });
 
-      return res.json({ success: true, data: flashSale });
+      if (!flashSale) return res.json({ success: true, data: null });
+      const sale = await activeSalePrices(prisma, now);
+      return res.json({ success: true, data: { ...flashSale, products: flashSale.products.map((i) => ({ ...i, product: withSalePrice(i.product, sale) })) } });
     } catch (error: any) {
       throw error;
     }
@@ -384,12 +408,13 @@ export class StorefrontController {
     const blog = await prisma.blog.findFirst({ where: { id, status: true }, select: { id: true } });
     if (!blog) throw AppError.notFound("Blog article not found");
 
+    // Shown on the article once an admin approves it
     const newComment = await prisma.blogComment.create({
-      data: { blogId: id, userId: req.user!.id, comment, status: true },
+      data: { blogId: id, userId: req.user!.id, comment, status: false },
       include: { user: { select: { name: true, avatar: true } } },
     });
 
-    return res.status(201).json({ success: true, message: "Comment posted successfully", data: newComment });
+    return res.status(201).json({ success: true, message: "Thank you! Your comment will appear after it is approved.", data: newComment });
   }
 
   /**
@@ -436,8 +461,12 @@ export class StorefrontController {
    */
   static async getAdvertisements(req: Request, res: Response) {
     try {
-      const ads = await prisma.advertisement.findMany();
-      return res.json({ success: true, data: ads });
+      const ads = await prisma.advertisement.findMany({ select: { id: true, key: true, value: true } });
+      const shown = ads.filter((ad) => {
+        const value = ad.value as { banner?: string | null; status?: boolean } | null;
+        return Boolean(value?.banner) && value?.status !== false;
+      });
+      return res.json({ success: true, data: shown });
     } catch (error: any) {
       throw error;
     }

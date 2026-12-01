@@ -117,6 +117,8 @@ export class OrderController {
         paymentStatus: true,
         createdAt: true,
         updatedAt: true,
+        courierName: true,
+        trackingNumber: true,
         orderAddress: true,
         orderProducts: { select: { productName: true, qty: true, unitPrice: true } },
       },

@@ -8,6 +8,7 @@ import {
   UpdateAddressInput,
   UpdateProfileInput,
 } from "@ecommerce/shared-types";
+import { activeSalePrices, withSalePrice } from "../services/flash-sale.service";
 import { AppError } from "../utils/errors";
 import { issueSession } from "./auth.controller";
 
@@ -168,7 +169,8 @@ export class UserController {
       },
       orderBy: { createdAt: "desc" },
     });
-    return res.json({ success: true, data: wishlist });
+    const sale = await activeSalePrices(prisma, new Date());
+    return res.json({ success: true, data: wishlist.map((w) => ({ ...w, product: withSalePrice(w.product, sale) })) });
   }
 
   static async addToWishlist(req: Request, res: Response) {

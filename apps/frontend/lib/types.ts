@@ -84,7 +84,7 @@ export interface FlashSale {
   id: string;
   endDate: string;
   showAtHome: boolean;
-  products: { id: string; showAtHome: boolean; status: boolean; product: Product }[];
+  products: { id: string; salePrice?: number | null; showAtHome: boolean; status: boolean; product: Product }[];
 }
 
 // ---------- Cart & orders ----------

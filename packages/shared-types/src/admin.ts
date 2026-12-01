@@ -26,7 +26,15 @@ export const atLeastOne = <T extends z.ZodRawShape>(shape: z.ZodObject<T>) =>
   shape.partial().refine((o) => Object.values(o).some((v) => v !== undefined), { message: "Provide at least one field to update" });
 
 // ---------- orders & users ----------
+/** Optional paging and search for admin lists. Without `page` the newest rows are returned unpaged. */
+const listQuery = {
+  q: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).optional()),
+};
+export const AdminListQuerySchema = z.object(listQuery);
+
 export const AdminOrdersQuerySchema = z.object({
+  ...listQuery,
   status: z.preprocess(emptyToUndefined, OrderStatusEnum.optional()),
 });
 
@@ -53,6 +61,7 @@ export const UpdateShipmentSchema = z.object({
 });
 
 export const AdminUsersQuerySchema = z.object({
+  ...listQuery,
   role: z.preprocess(emptyToUndefined, RoleEnum.optional()),
   status: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
 });
@@ -159,11 +168,14 @@ export const UpdateFlashSaleSchema = z.object({
   endDate: z.coerce.date({ required_error: "End date is required", invalid_type_error: "Invalid end date" }).optional(),
   showAtHome: bool.optional(),
 });
+const salePrice = z.preprocess((v) => (v === "" ? null : v), money("Sale price").refine((v) => v > 0, "Sale price must be greater than 0").nullish());
 export const AddFlashSaleProductSchema = z.object({
   flashSaleId: uuid("Flash sale"),
   productId: uuid("Product"),
+  salePrice,
   showAtHome: bool.default(false),
 });
+export const UpdateFlashSaleProductSchema = z.object({ salePrice, showAtHome: bool.optional() });
 
 const couponShape = z.object({
   name: name("Coupon name", 80),

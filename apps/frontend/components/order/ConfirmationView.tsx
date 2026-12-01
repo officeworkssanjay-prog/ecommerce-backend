@@ -4,6 +4,7 @@ import type { Order } from "@/lib/types";
 import { formatDateTime, humanize } from "@/lib/format";
 import { buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { CourierInfo } from "./CourierInfo";
 import { OrderDetails } from "./OrderDetails";
 
 const STAGES = ["Confirmed", "Packed", "Shipped", "Delivered"] as const;
@@ -74,6 +75,7 @@ export function ConfirmationView({ order, firstName }: { order: Order; firstName
           </div>
         )}
 
+        {!cancelled && <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} />}
         <OrderDetails order={order} />
       </div>
     </div>

@@ -92,7 +92,7 @@ beforeAll(async () => {
   expect((await admin.post("/api/auth/login").send({ email: "admin@sawariyajewels.com", password: "admin123" })).status).toBe(200);
   addressId = (await prisma.userAddress.findFirstOrThrow({ where: { user: { email: "collector@gmail.com" } } })).id;
   categoryId = (await prisma.category.findFirstOrThrow()).id;
-  productId = (await product("buyable", { name: `Buyable ${token.slice(3)}` })).id;
+  productId = (await product("buyable", { name: `Buyable ${token.slice(3)}`, sku: `buyable-${token.slice(3)}` })).id;
 });
 
 afterEach(async () => {

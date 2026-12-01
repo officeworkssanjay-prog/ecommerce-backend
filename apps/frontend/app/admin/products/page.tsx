@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, qs } from "@/lib/api";
 import { effectivePrice, formatMoney } from "@/lib/format";
 import type { Brand, Category, ChildCategory, Product, SubCategory } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -11,12 +11,17 @@ import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader } from "@/components/admin/AdminKit";
 import type { Column } from "@/components/admin/AdminKit";
+import { SearchBox } from "@/components/admin/SearchBox";
 import { RowActions, StatusToggle } from "@/components/admin/RowActions";
 import { useCrudActions } from "@/components/admin/crud";
 import { ProductFormModal } from "@/components/admin/products/ProductFormModal";
 
 export default function AdminProductsPage() {
-  const products = useApi(async () => (await api.get<Product[]>("/admin/products")).data);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const products = useApi(() => api.get<Product[]>(`/admin/products${qs({ q, page })}`), [q, page]);
+  const rows = products.data?.data;
+  const pages = products.data?.pagination?.totalPages ?? 1;
   // Reference data for the form's cascading selects
   const categories = useApi(async () => (await api.get<Category[]>("/admin/categories")).data);
   const subCategories = useApi(async () => (await api.get<SubCategory[]>("/admin/sub-categories")).data);
@@ -94,11 +99,19 @@ export default function AdminProductsPage() {
           <ErrorState message={`Could not load categories or brands: ${refError.message}`} onRetry={() => [categories, subCategories, childCategories, brands].forEach((r) => r.reload())} />
         </div>
       )}
+      <SearchBox
+        label="Product name, SKU or category"
+        className="mb-4"
+        onSearch={(text) => {
+          setQ(text);
+          setPage(1);
+        }}
+      />
       <div aria-live="polite">
         {products.message && !products.data ? (
           <ErrorState message={products.message} onRetry={products.reload} />
         ) : (
-          <DataTable columns={columns} rows={products.data} loading={products.loading && !products.data} emptyTitle="No products yet" emptyDescription="Add your first product to start selling." />
+          <DataTable columns={columns} rows={rows} loading={products.loading && !products.data} emptyTitle={q ? "No products match your search" : "No products yet"} emptyDescription={q ? undefined : "Add your first product to start selling."} server={{ page: products.data?.pagination?.page ?? page, totalPages: pages, onPage: setPage }} />
         )}
       </div>
       <ProductFormModal

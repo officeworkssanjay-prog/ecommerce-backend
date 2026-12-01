@@ -8,6 +8,18 @@ import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
 const MAX_ROWS = 500;
+const PAGE_SIZE = 25;
+
+/** One page of an admin list when `page` is asked for, otherwise the newest rows. */
+async function listRows(res: Response, page: number | undefined, count: () => Promise<number>, find: (range: { skip: number; take: number }) => Promise<unknown[]>) {
+  if (!page) return res.json({ success: true, data: await find({ skip: 0, take: MAX_ROWS }) });
+  const total = await count();
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const current = Math.min(page, totalPages); // the last page may have become empty
+  const data = await find({ skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE });
+  return res.json({ success: true, data, pagination: { page: current, limit: PAGE_SIZE, total, totalPages } });
+}
+const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 const reply = (res: Response, message: string, data?: unknown, status = 200) =>
   res.status(status).json({ success: true, message, ...(data !== undefined && { data }) });
 
@@ -88,6 +100,10 @@ function crud(opts: CrudOptions) {
 }
 
 const fieldError = (field: string, message: string) => AppError.badRequest(message, { [field]: [message] });
+
+function assertSalePrice(salePrice: number | null | undefined, price: Prisma.Decimal) {
+  if (salePrice != null && salePrice >= Number(price)) throw fieldError("salePrice", `Sale price must be lower than the regular price (${Number(price)})`);
+}
 
 const sliders = crud({ label: "Slider", model: () => prisma.slider, list: { orderBy: { serial: "asc" } } });
 
@@ -306,11 +322,13 @@ function saveProduct({ gallery, variants, ...data }: any, id?: string) {
   );
 }
 
+const productListInclude = { category: { select: { name: true } }, ...productRows };
+
 const products = crud({
   label: "Product",
   model: () => prisma.product,
   slugFrom: "name",
-  list: { include: { category: { select: { name: true } }, ...productRows }, orderBy: { createdAt: "desc" } },
+  list: { include: productListInclude, orderBy: { createdAt: "desc" } },
   prepare: prepareProduct,
   save: saveProduct,
 });
@@ -335,14 +353,32 @@ export class AdminController {
 
   // ----- Orders -----
   static getOrders = asyncHandler(async (req, res) => {
-    const { status } = req.query as { status?: OrderStatus };
-    const orders = await prisma.order.findMany({
-      where: status ? { orderStatus: status } : {},
-      include: { user: { select: { name: true, email: true } }, orderProducts: true, transaction: true },
-      orderBy: { createdAt: "desc" },
-      take: MAX_ROWS,
-    });
-    return res.json({ success: true, data: orders });
+    const { status, q, page } = req.query as { status?: OrderStatus; q?: string; page?: number };
+    const invoiceId = /^#?\d{1,9}$/.test(q ?? "") ? Number(q!.replace("#", "")) : undefined;
+    const where: Prisma.OrderWhereInput = {
+      ...(status && { orderStatus: status }),
+      ...(q && {
+        OR: [
+          ...(invoiceId !== undefined ? [{ invoiceId }] : []),
+          { user: { OR: [{ name: contains(q) }, { email: contains(q) }] } },
+          { orderAddress: { path: ["name"], string_contains: q } },
+          { orderAddress: { path: ["phone"], string_contains: q } },
+          { trackingNumber: contains(q) },
+        ],
+      }),
+    };
+    return listRows(
+      res,
+      page,
+      () => prisma.order.count({ where }),
+      (range) =>
+        prisma.order.findMany({
+          where,
+          include: { user: { select: { name: true, email: true } }, orderProducts: true, transaction: true },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          ...range,
+        })
+    );
   });
 
   static updateOrderStatus = asyncHandler(async (req, res) => {
@@ -377,14 +413,24 @@ export class AdminController {
 
   // ----- Users -----
   static getUsers = asyncHandler(async (req, res) => {
-    const { role, status } = req.query as { role?: Role; status?: "true" | "false" };
-    const users = await prisma.user.findMany({
-      where: { ...(role && { role }), ...(status && { status: status === "true" }) },
-      select: { id: true, name: true, email: true, phone: true, role: true, status: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-      take: MAX_ROWS,
-    });
-    return res.json({ success: true, data: users });
+    const { role, status, q, page } = req.query as { role?: Role; status?: "true" | "false"; q?: string; page?: number };
+    const where: Prisma.UserWhereInput = {
+      ...(role && { role }),
+      ...(status && { status: status === "true" }),
+      ...(q && { OR: [{ name: contains(q) }, { email: contains(q) }, { phone: contains(q) }] }),
+    };
+    return listRows(
+      res,
+      page,
+      () => prisma.user.count({ where }),
+      (range) =>
+        prisma.user.findMany({
+          where,
+          select: { id: true, name: true, email: true, phone: true, role: true, status: true, createdAt: true },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          ...range,
+        })
+    );
   });
 
   static updateUserStatus = asyncHandler(async (req, res) => {
@@ -447,7 +493,16 @@ export class AdminController {
   static updateBrand = brands.update;
   static deleteBrand = brands.remove;
 
-  static getProducts = products.list;
+  static getProducts = asyncHandler(async (req, res) => {
+    const { q, page } = req.query as { q?: string; page?: number };
+    const where: Prisma.ProductWhereInput = q ? { OR: [{ name: contains(q) }, { sku: contains(q) }, { category: { name: contains(q) } }] } : {};
+    return listRows(
+      res,
+      page,
+      () => prisma.product.count({ where }),
+      (range) => prisma.product.findMany({ where, include: productListInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }], ...range })
+    );
+  });
   static createProduct = products.create;
   static updateProduct = products.update;
   static deleteProduct = products.remove;
@@ -518,7 +573,7 @@ export class AdminController {
   // ----- Flash sale -----
   static getFlashSale = asyncHandler(async (_req, res) => {
     const flashSale = await prisma.flashSale.findFirst({
-      include: { products: { include: { product: { select: { id: true, name: true, price: true, thumbImage: true } } } } },
+      include: { products: { include: { product: { select: { id: true, name: true, price: true, thumbImage: true, status: true } } }, orderBy: { createdAt: "asc" } } },
     });
     return res.json({ success: true, data: flashSale });
   });
@@ -537,17 +592,28 @@ export class AdminController {
   });
 
   static addFlashSaleProduct = asyncHandler(async (req, res) => {
-    const { flashSaleId, productId, showAtHome } = req.body as { flashSaleId: string; productId: string; showAtHome: boolean };
+    const { flashSaleId, productId, salePrice, showAtHome } = req.body as { flashSaleId: string; productId: string; salePrice?: number | null; showAtHome: boolean };
     if (!(await prisma.flashSale.findUnique({ where: { id: flashSaleId }, select: { id: true } }))) throw fieldError("flashSaleId", "Flash sale not found");
-    if (!(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw fieldError("productId", "Product not found");
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { price: true } });
+    if (!product) throw fieldError("productId", "Product not found");
+    assertSalePrice(salePrice, product.price);
 
     try {
-      const item = await prisma.flashSaleProduct.create({ data: { flashSaleId, productId, showAtHome, status: true } });
+      const item = await prisma.flashSaleProduct.create({ data: { flashSaleId, productId, salePrice, showAtHome, status: true } });
       return reply(res, "Product added to flash sale", item, 201);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw AppError.conflict("This product is already in the flash sale");
       throw err;
     }
+  });
+
+  static updateFlashSaleProduct = asyncHandler(async (req, res) => {
+    const { salePrice, showAtHome } = req.body as { salePrice?: number | null; showAtHome?: boolean };
+    const item = await prisma.flashSaleProduct.findUnique({ where: { id: req.params.id }, select: { product: { select: { price: true } } } });
+    if (!item) throw AppError.notFound("This product is not in the flash sale");
+    assertSalePrice(salePrice, item.product.price);
+    const updated = await prisma.flashSaleProduct.update({ where: { id: req.params.id }, data: { salePrice, showAtHome } });
+    return reply(res, "Flash sale price saved", updated);
   });
 
   static removeFlashSaleProduct = asyncHandler(async (req, res) => {

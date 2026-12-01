@@ -78,7 +78,7 @@ export default function AdminBrandsPage() {
       {message && !data ? (
         <ErrorState message={message} onRetry={reload} />
       ) : (
-        <DataTable columns={columns} rows={data} loading={loading && !data} emptyTitle="No brands yet" emptyDescription="Add your first brand to group products." />
+        <DataTable columns={columns} rows={data} searchLabel="Search brands" searchText={(b) => b.name} loading={loading && !data} emptyTitle="No brands yet" emptyDescription="Add your first brand to group products." />
       )}
       <BrandFormModal open={formOpen} brand={editing} onClose={() => setFormOpen(false)} onSaved={reload} />
     </div>

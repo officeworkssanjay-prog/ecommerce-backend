@@ -3,6 +3,7 @@
 import type { Order } from "@/lib/types";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
+import { CourierInfo } from "@/components/order/CourierInfo";
 import { OrderTimeline } from "./OrderTimeline";
 
 export function OrderDetail({ order }: { order: Order }) {
@@ -19,6 +20,7 @@ export function OrderDetail({ order }: { order: Order }) {
       </div>
 
       <OrderTimeline status={order.orderStatus} />
+      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} />
 
       <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
         {order.orderProducts.map((p) => (

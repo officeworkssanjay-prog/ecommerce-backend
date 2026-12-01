@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { Pagination } from "@/components/ui/Pagination";
+import { SearchBox } from "./SearchBox";
 import { cn } from "@/lib/cn";
 import { EmptyState, Skeleton } from "@/components/ui/States";
 
@@ -25,7 +28,12 @@ export interface Column<T> {
   className?: string;
 }
 
-/** Simple responsive table with loading skeleton and empty state. */
+const PAGE_SIZE = 25;
+
+/**
+ * Responsive table with loading skeleton and empty state. Long lists are split into pages. With `searchText`
+ * a search field filters the rows. Lists paged by the API pass `server` instead.
+ */
 export function DataTable<T extends { id: string }>({
   columns,
   rows,
@@ -33,6 +41,9 @@ export function DataTable<T extends { id: string }>({
   emptyTitle = "Nothing here yet",
   emptyDescription,
   emptyAction,
+  searchText,
+  searchLabel = "Search",
+  server,
 }: {
   columns: Column<T>[];
   rows: T[] | null | undefined;
@@ -40,49 +51,72 @@ export function DataTable<T extends { id: string }>({
   emptyTitle?: string;
   emptyDescription?: string;
   emptyAction?: ReactNode;
+  searchText?: (row: T) => string;
+  searchLabel?: string;
+  server?: { page: number; totalPages: number; onPage: (page: number) => void };
 }) {
+  const [query, setQuery] = useState("");
+  const [localPage, setLocalPage] = useState(1);
+  const needle = query.toLowerCase();
+  const matches = searchText && needle ? (rows ?? []).filter((r) => searchText(r).toLowerCase().includes(needle)) : (rows ?? []);
+  const totalPages = server ? server.totalPages : Math.ceil(matches.length / PAGE_SIZE);
+  const page = server ? server.page : Math.min(localPage, Math.max(1, totalPages)); // the list may have become shorter
+  const shown = server ? matches : matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   // Rows already on screen stay visible during a refresh.
   const showSkeleton = loading && (rows?.length ?? 0) === 0;
   return (
-    <div aria-busy={showSkeleton || undefined} className="overflow-x-auto rounded-lg border border-sand bg-white">
-      {showSkeleton && (
-        <span role="status" className="sr-only">
-          Loading…
-        </span>
+    <div className="space-y-4">
+      {searchText && (rows?.length ?? 0) > 0 && (
+        <SearchBox
+          label={searchLabel}
+          onSearch={(q) => {
+            setQuery(q);
+            setLocalPage(1);
+          }}
+        />
       )}
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-parchment/60 text-xs uppercase tracking-wider text-ink/60">
-          <tr>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" className={cn("px-4 py-3 font-semibold", c.className)}>
-                {c.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-sand">
-          {showSkeleton
-            ? Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-3">
-                      <Skeleton className="h-4 w-full max-w-[10rem]" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            : (rows ?? []).map((row) => (
-                <tr key={row.id} className="hover:bg-cream/70">
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn("px-4 py-3 align-middle text-ink", c.className)}>
-                      {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}
-                    </td>
-                  ))}
-                </tr>
+      <div aria-busy={showSkeleton || undefined} className="overflow-x-auto rounded-lg border border-sand bg-white">
+        {showSkeleton && (
+          <span role="status" className="sr-only">
+            Loading…
+          </span>
+        )}
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="bg-parchment/60 text-xs uppercase tracking-wider text-ink/60">
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key} scope="col" className={cn("px-4 py-3 font-semibold", c.className)}>
+                  {c.header}
+                </th>
               ))}
-        </tbody>
-      </table>
-      {!loading && (rows?.length ?? 0) === 0 && <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-sand">
+            {showSkeleton
+              ? Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i}>
+                    {columns.map((c) => (
+                      <td key={c.key} className="px-4 py-3">
+                        <Skeleton className="h-4 w-full max-w-[10rem]" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : shown.map((row) => (
+                  <tr key={row.id} className="hover:bg-cream/70">
+                    {columns.map((c) => (
+                      <td key={c.key} className={cn("px-4 py-3 align-middle text-ink", c.className)}>
+                        {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+        {!loading && shown.length === 0 && (query ? <EmptyState title="Nothing matches your search" /> : <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />)}
+      </div>
+      <Pagination page={page} totalPages={totalPages} onChange={server ? server.onPage : setLocalPage} />
     </div>
   );
 }

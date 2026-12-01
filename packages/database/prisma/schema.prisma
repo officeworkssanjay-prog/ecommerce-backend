@@ -441,6 +441,7 @@ model FlashSaleProduct {
   id          String    @id @default(uuid())
   flashSaleId String
   productId   String
+  salePrice   Decimal?  @db.Decimal(12, 2) // Price while the sale runs; empty = the product's own price
   showAtHome  Boolean   @default(false)
   status      Boolean   @default(true)
   createdAt   DateTime  @default(now())

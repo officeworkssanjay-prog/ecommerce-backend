@@ -13,6 +13,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader } from "@/components/admin/AdminKit";
+import { SearchBox } from "@/components/admin/SearchBox";
 import type { Column } from "@/components/admin/AdminKit";
 import { OrderDetailModal } from "@/components/admin/orders/OrderDetailModal";
 import { ORDER_STATUSES } from "@/components/admin/orders/transitions";
@@ -22,7 +23,12 @@ const MAX_PRINT = 50;
 export default function AdminOrdersPage() {
   const [status, setStatus] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { data, loading, message, reload } = useApi(async () => (await api.get<Order[]>(`/admin/orders${qs({ status })}`)).data, [status]);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const list = useApi(() => api.get<Order[]>(`/admin/orders${qs({ status, q, page })}`), [status, q, page]);
+  const { loading, message, reload } = list;
+  const data = list.data?.data;
+  const pages = list.data?.pagination?.totalPages ?? 1;
 
   // Always show the freshest copy of the open order (it changes after a reload).
   const selected = data?.find((o) => o.id === selectedId) ?? null;
@@ -104,7 +110,12 @@ export default function AdminOrdersPage() {
     <div>
       <PageHeader title="Orders" description="Review orders and move them through fulfilment." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Select aria-label="Filter by order status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-64">
+        <Select aria-label="Filter by order status" value={status} onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+          className="w-64"
+        >
           <option value="">All statuses</option>
           {ORDER_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -112,10 +123,17 @@ export default function AdminOrdersPage() {
             </option>
           ))}
         </Select>
+        <SearchBox
+          label="Order no., customer, phone or AWB"
+          onSearch={(text) => {
+            setQ(text);
+            setPage(1);
+          }}
+        />
         {allIds.length > 0 && (
           <label className="flex items-center gap-2 text-sm text-ink/80">
             <input type="checkbox" className="h-4 w-4 accent-gold-dark" checked={allPicked} onChange={(e) => setChecked(new Set(e.target.checked ? allIds : []))} />
-            {printable.length > MAX_PRINT ? `Select latest ${MAX_PRINT}` : "Select all"}
+            Select this page
           </label>
         )}
         {picked.length > MAX_PRINT ? (
@@ -134,7 +152,7 @@ export default function AdminOrdersPage() {
         {message && !data ? (
           <ErrorState message={message} onRetry={reload} />
         ) : (
-          <DataTable columns={columns} rows={data} loading={loading && !data} emptyTitle={status ? "No orders with this status" : "No orders yet"} />
+          <DataTable columns={columns} rows={data} loading={loading && !data} emptyTitle={q ? "No orders match your search" : status ? "No orders with this status" : "No orders yet"} server={{ page: list.data?.pagination?.page ?? page, totalPages: pages, onPage: setPage }} />
         )}
       </div>
       <OrderDetailModal order={selected} onClose={() => setSelectedId(null)} onChanged={reload} />

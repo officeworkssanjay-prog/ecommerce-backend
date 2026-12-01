@@ -21,7 +21,10 @@ import { ImageUpload } from "@/components/ImageUpload";
 type In = z.input<typeof UpdateAdvertisementSchema>;
 type Out = z.output<typeof UpdateAdvertisementSchema>;
 
-const STARTER_KEYS = ["homepage_banner_section_one", "productpage_banner"];
+const SLOTS: Record<string, { title: string; where: string }> = {
+  homepage_banner_section_one: { title: "Home page banner", where: "Shown on the home page, below the categories. A wide image works best, e.g. 1340 × 400." },
+  productpage_banner: { title: "Product page banner", where: "Shown on every product page, below the product details." },
+};
 
 function SlotForm({ slotKey, ad, onSaved }: { slotKey: string; ad?: Advertisement; onSaved: () => void }) {
   const { toast } = useFeedback();
@@ -50,8 +53,8 @@ function SlotForm({ slotKey, ad, onSaved }: { slotKey: string; ad?: Advertisemen
 
   return (
     <form onSubmit={submit} noValidate aria-label={`Banner slot ${humanize(slotKey)}`} className="grid gap-4 rounded-lg border border-sand bg-white p-5">
-      <h2 className="font-serif text-lg text-ink">{humanize(slotKey.replace(/_/g, " "))}</h2>
-      <p className="-mt-3 font-mono text-xs text-ink/50">{slotKey}</p>
+      <h2 className="font-serif text-lg text-ink">{SLOTS[slotKey]?.title ?? humanize(slotKey)}</h2>
+      <p className="-mt-3 text-xs text-ink/60">{SLOTS[slotKey]?.where ?? "This slot is not shown anywhere on the store."}</p>
       <FormError message={formError} />
       <input type="hidden" {...register("key")} />
       <Controller
@@ -76,7 +79,7 @@ export default function AdvertisementsPage() {
   if (error) return <ErrorState message={message} onRetry={reload} />;
 
   const ads = data ?? [];
-  const keys = [...new Set([...ads.map((a) => a.key), ...STARTER_KEYS])];
+  const keys = [...new Set([...ads.map((a) => a.key), ...Object.keys(SLOTS)])];
 
   return (
     <div>

@@ -2,6 +2,8 @@ import { RequestHandler, Router } from "express";
 import { ZodTypeAny } from "zod";
 import {
   AddFlashSaleProductSchema,
+  AdminListQuerySchema,
+  UpdateFlashSaleProductSchema,
   AdminOrdersQuerySchema,
   AdminUsersQuerySchema,
   BroadcastMailSchema,
@@ -93,6 +95,8 @@ resource("/child-categories", { list: C.getChildCategories, create: C.createChil
 resource("/brands", { list: C.getBrands, create: C.createBrand, update: C.updateBrand, remove: C.deleteBrand }, CreateBrandSchema, UpdateBrandSchema);
 
 // 6. Products
+// Registered first, so the list accepts search and paging.
+router.get("/products", validate({ query: AdminListQuerySchema }), C.getProducts);
 resource("/products", { list: C.getProducts, create: C.createProduct, update: C.updateProduct, remove: C.deleteProduct }, CreateProductAdminSchema, UpdateProductAdminSchema);
 
 // 7. Product reviews moderation
@@ -109,6 +113,7 @@ router.put("/orders/:id/status", validate({ ...id, body: UpdateOrderStatusSchema
 router.get("/flash-sale", C.getFlashSale);
 router.put("/flash-sale", validate({ body: UpdateFlashSaleSchema }), C.updateFlashSale);
 router.post("/flash-sale/products", validate({ body: AddFlashSaleProductSchema }), C.addFlashSaleProduct);
+router.put("/flash-sale/products/:id", validate({ ...id, body: UpdateFlashSaleProductSchema }), C.updateFlashSaleProduct);
 router.delete("/flash-sale/products/:id", validate(id), C.removeFlashSaleProduct);
 
 resource("/coupons", { list: C.getCoupons, create: C.createCoupon, update: C.updateCoupon, remove: C.deleteCoupon }, CreateCouponSchema, UpdateCouponSchema);

@@ -1,4 +1,4 @@
-import type { AuthUser } from "./types";
+import type { AuthUser, Pagination } from "./types";
 
 /**
  * All API calls go through this app's own origin (`/api/*` is proxied to the Express API in
@@ -20,6 +20,8 @@ export interface ApiResponse<T = unknown> {
   verificationToken?: string;
   /** Admin contact inbox */
   unread?: number;
+  /** Paged admin lists */
+  pagination?: Pagination;
 }
 
 /** Thrown for every failed call: HTTP errors, validation errors (with per-field messages) and network failures. */
