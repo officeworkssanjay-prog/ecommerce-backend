@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { BookOpen } from "lucide-react";
-import { PageLoader } from "@/components/ui/States";
+import { BlogListSkeleton } from "@/components/ui/Skeletons";
 import { BlogsView } from "@/components/blog/BlogsView";
 
 export const metadata = {
@@ -20,7 +20,7 @@ export default function BlogsPage() {
           <p className="text-sm leading-relaxed text-white/70">Gemstone education, goldsmithing heritage and fine jewellery styling insights.</p>
         </div>
       </div>
-      <Suspense fallback={<PageLoader label="Loading journal…" />}>
+      <Suspense fallback={<BlogListSkeleton />}>
         <BlogsView />
       </Suspense>
     </div>

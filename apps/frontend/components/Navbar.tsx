@@ -112,7 +112,7 @@ export function Navbar({ items }: { items: NavLink[] }) {
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-menu"
                 aria-label={mobileOpen ? "Close menu" : "Open menu"}
-                className="rounded-lg p-2 text-cream/90 hover:bg-white/5 hover:text-white lg:hidden"
+                className="rounded-lg p-2 text-cream/90 hover:bg-white/5 hover:text-white xl:hidden"
               >
                 {mobileOpen ? <X className="h-6 w-6" aria-hidden /> : <Menu className="h-6 w-6" aria-hidden />}
               </button>

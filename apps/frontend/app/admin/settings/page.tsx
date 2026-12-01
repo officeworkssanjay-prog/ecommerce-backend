@@ -3,7 +3,8 @@
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { AdminSettings } from "@/lib/types";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { AdminFormsPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { PageHeader } from "@/components/admin/AdminKit";
 import { GeneralSection } from "@/components/admin/settings/GeneralSection";
 import { EmailSection } from "@/components/admin/settings/EmailSection";
@@ -13,7 +14,7 @@ import { PaymentsSection } from "@/components/admin/settings/PaymentsSection";
 export default function SettingsPage() {
   const { data, loading, error, message, reload } = useApi(async () => (await api.get<AdminSettings>("/admin/settings")).data);
 
-  if (loading && !data) return <PageLoader />;
+  if (loading && !data) return <AdminFormsPageSkeleton />;
   if (error || !data) return <ErrorState message={message} onRetry={reload} />;
 
   return (

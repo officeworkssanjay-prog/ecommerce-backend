@@ -33,7 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { PageLoader } from "@/components/ui/States";
+import { AdminShellSkeleton } from "@/components/admin/AdminSkeletons";
 import { cn } from "@/lib/cn";
 
 const NAV = [
@@ -98,7 +98,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (!loading && !isAdmin) router.replace(user ? "/" : `/login?next=${encodeURIComponent(pathname)}`);
   }, [loading, isAdmin, user, router, pathname]);
 
-  if (loading || !isAdmin) return <PageLoader label="Checking your access…" />;
+  if (loading || !isAdmin) return <AdminShellSkeleton />;
+  // Labels and bills print on their own page, without the sidebar and top bar.
+  if (pathname === "/admin/orders/print") return <>{children}</>;
 
   const nav = (
     <nav aria-label="Admin" className="flex flex-col gap-6">

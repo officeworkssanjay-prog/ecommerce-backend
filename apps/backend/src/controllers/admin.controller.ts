@@ -256,6 +256,31 @@ export class AdminController {
     return reply(res, "Order status updated successfully", order);
   });
 
+  /** Everything a shipping label and a bill need: the orders (in the order requested) and the seller's details. */
+  static getOrdersForPrint = asyncHandler(async (req, res) => {
+    const { ids } = req.query as unknown as { ids: string[] };
+    const [rows, seller] = await Promise.all([
+      prisma.order.findMany({
+        where: { id: { in: ids } },
+        include: { transaction: { select: { transactionId: true } }, orderProducts: { include: { product: { select: { sku: true } } } } },
+      }),
+      prisma.generalSetting.findFirst({
+        select: { siteName: true, legalName: true, contactEmail: true, contactPhone: true, contactAddress: true, gstin: true, gstPercent: true, hsnCode: true },
+      }),
+    ]);
+    const byId = new Map(rows.map((o) => [o.id, o]));
+    return res.json({ success: true, data: { seller, orders: ids.flatMap((i) => byId.get(i) ?? []) } });
+  });
+
+  static updateShipment = asyncHandler(async (req, res) => {
+    const { courierName, trackingNumber } = req.body as { courierName: string | null; trackingNumber: string | null };
+    const order = await prisma.order.findUnique({ where: { id: req.params.id }, select: { orderStatus: true } });
+    if (!order) throw AppError.notFound("Order not found");
+    if (order.orderStatus === OrderStatus.CANCELED) throw AppError.conflict("This order was cancelled");
+    const updated = await prisma.order.update({ where: { id: req.params.id }, data: { courierName, trackingNumber } });
+    return reply(res, "Courier details saved", updated);
+  });
+
   // ----- Users -----
   static getUsers = asyncHandler(async (req, res) => {
     const { role, status } = req.query as { role?: Role; status?: "true" | "false" };

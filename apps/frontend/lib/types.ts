@@ -183,10 +183,18 @@ export interface Order {
   coupon?: { code: string; discount: number; calculatedDiscount: number; discountType: "PERCENT" | "AMOUNT" } | null;
   orderProducts: OrderLine[];
   transaction?: { transactionId: string } | null;
+  gstPercent?: number | null;
+  courierName?: string | null;
+  trackingNumber?: string | null;
   user?: { name: string; email: string };
   createdAt: string;
   updatedAt: string;
 }
+
+// ---------- Labels & bills ----------
+export interface Seller { siteName: string; legalName?: string | null; contactEmail?: string | null; contactPhone?: string | null; contactAddress?: string | null; gstin?: string | null; gstPercent: number; hsnCode?: string | null }
+export interface PrintOrder extends Order { orderProducts: (OrderLine & { product?: { sku?: string | null } | null })[] }
+export interface PrintData { seller: Seller | null; orders: PrintOrder[] }
 
 // ---------- Content ----------
 export interface BlogCategory { id: string; name: string; slug: string; status: boolean; _count?: { blogs: number } }
@@ -270,7 +278,7 @@ export interface AdminBlogComment {
 }
 export interface Subscriber { id: string; email: string; isVerified: boolean; createdAt: string }
 export interface AdminSettings {
-  general: { siteName: string; contactEmail?: string | null; contactPhone?: string | null; contactAddress?: string | null; mapUrl?: string | null; currencyName: string; currencyIcon: string; timeZone: string; prepaidDiscountPercent?: number; codFee?: number; giftWrapFee?: number } | null;
+  general: { siteName: string; contactEmail?: string | null; contactPhone?: string | null; contactAddress?: string | null; mapUrl?: string | null; currencyName: string; currencyIcon: string; timeZone: string; prepaidDiscountPercent?: number; codFee?: number; giftWrapFee?: number; legalName?: string | null; gstin?: string | null; gstPercent?: number; hsnCode?: string | null } | null;
   email: { email: string; host: string; username: string; password: string; hasPassword: boolean; port: number; encryption: string } | null;
   pusher: { appId: string; key: string; secret: string; hasSecret: boolean; cluster: string } | null;
   paymentGateways: {

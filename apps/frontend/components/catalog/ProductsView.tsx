@@ -12,7 +12,8 @@ import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { Breadcrumb, CategoryBanner } from "./CategoryBanner";
 import { getCategoryContent } from "./category-content";
-import { EmptyResults, GridSkeleton, ProductGrid } from "./ProductGrid";
+import { ProductGridSkeleton, SubCategoryChipsSkeleton } from "@/components/ui/Skeletons";
+import { EmptyResults, ProductGrid } from "./ProductGrid";
 import { ProductFilters } from "./ProductFilters";
 import type { FilterUpdates, FilterValues } from "./ProductFilters";
 import { SizeStrip } from "./SizeStrip";
@@ -100,6 +101,7 @@ export function ProductsView() {
     <>
       <Breadcrumb title={content.title} />
       <CategoryBanner content={content} image={image} />
+      {values.category && categories.loading && !categories.data && <SubCategoryChipsSkeleton />}
       {category && subCategories.length > 0 && (
         <SubCategoryChips subCategories={subCategories} selected={values.subCategory} image={image} onSelect={(slug) => update({ subCategory: slug })} />
       )}
@@ -108,7 +110,7 @@ export function ProductsView() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <p role="status" aria-live="polite" className="text-sm text-ink/70">
-            {list.initial ? "Loading products…" : `Showing ${list.total} ${list.total === 1 ? "product" : "products"}`}
+            {list.loading ? "Loading products…" : `Showing ${list.total} ${list.total === 1 ? "product" : "products"}`}
           </p>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" className="lg:hidden" icon={<SlidersHorizontal className="h-4 w-4" aria-hidden />} onClick={() => setDrawer(true)}>
@@ -148,15 +150,16 @@ export function ProductsView() {
               </ul>
             )}
 
-            {list.initial ? (
-              <GridSkeleton />
+            {list.loading ? (
+              <ProductGridSkeleton />
             ) : list.error && list.items.length === 0 ? (
               <ErrorState message={list.error} onRetry={list.reload} />
             ) : empty ? (
               <EmptyResults onReset={reset} bestsellers={bestsellers.data ?? []} wishlist={wishlist} />
             ) : (
-              <div className={list.loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
+              <div>
                 <ProductGrid products={list.items} wishlist={wishlist} />
+                {list.moreBusy && <ProductGridSkeleton count={3} className="mt-8" />}
                 {list.error && <p role="alert" className="mt-4 text-center text-sm text-danger">{list.error}</p>}
                 <div className="mt-10 flex flex-col items-center gap-3">
                   <p className="text-sm text-ink/60">

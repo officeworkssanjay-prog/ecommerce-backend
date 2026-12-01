@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/LoginForm";
-import { PageLoader } from "@/components/ui/States";
+import { AuthSkeleton } from "@/components/ui/Skeletons";
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<AuthSkeleton />}>
       <LoginForm />
     </Suspense>
   );

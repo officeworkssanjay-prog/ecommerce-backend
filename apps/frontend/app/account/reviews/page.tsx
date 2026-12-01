@@ -8,7 +8,8 @@ import type { Review } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { ReviewCardsSkeleton } from "@/components/ui/Skeletons";
 import { AccountHeader, AccountPage } from "@/components/account/AccountHeader";
 
 export default function UserReviewsPage() {
@@ -19,7 +20,7 @@ export default function UserReviewsPage() {
       <AccountHeader title="My reviews" description="Reviews appear on the product page once our team approves them." />
 
       {reviews.loading && !reviews.data ? (
-        <PageLoader label="Loading your reviews…" />
+        <ReviewCardsSkeleton />
       ) : reviews.error || !reviews.data ? (
         <ErrorState message={reviews.message} onRetry={reviews.reload} />
       ) : reviews.data.length === 0 ? (

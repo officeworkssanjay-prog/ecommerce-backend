@@ -1,5 +1,5 @@
-import { PageLoader } from "@/components/ui/States";
+import { PageSkeleton } from "@/components/ui/Skeletons";
 
 export default function Loading() {
-  return <PageLoader />;
+  return <PageSkeleton />;
 }

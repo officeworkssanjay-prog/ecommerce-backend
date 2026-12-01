@@ -41,8 +41,15 @@ export function DataTable<T extends { id: string }>({
   emptyDescription?: string;
   emptyAction?: ReactNode;
 }) {
+  // Rows already on screen stay visible during a refresh.
+  const showSkeleton = loading && (rows?.length ?? 0) === 0;
   return (
-    <div className="overflow-x-auto rounded-lg border border-sand bg-white">
+    <div aria-busy={showSkeleton || undefined} className="overflow-x-auto rounded-lg border border-sand bg-white">
+      {showSkeleton && (
+        <span role="status" className="sr-only">
+          Loading…
+        </span>
+      )}
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="bg-parchment/60 text-xs uppercase tracking-wider text-ink/60">
           <tr>
@@ -54,7 +61,7 @@ export function DataTable<T extends { id: string }>({
           </tr>
         </thead>
         <tbody className="divide-y divide-sand">
-          {loading
+          {showSkeleton
             ? Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i}>
                   {columns.map((c) => (

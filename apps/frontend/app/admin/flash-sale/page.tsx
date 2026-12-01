@@ -7,7 +7,8 @@ import { useApi } from "@/lib/useApi";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { FlashSale, Product } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { AdminFormTableSkeleton } from "@/components/admin/AdminSkeletons";
 import { useFeedback } from "@/components/ui/Feedback";
 import { DataTable, PageHeader, StatusPill } from "@/components/admin/AdminKit";
 import { AddProductModal, FlashSaleForm } from "@/components/admin/content/FlashSaleForms";
@@ -21,7 +22,7 @@ export default function FlashSalePage() {
   const products = useApi(async () => (await api.get<Product[]>("/admin/products")).data);
   const [adding, setAdding] = useState(false);
 
-  if (sale.loading && !sale.data) return <PageLoader />;
+  if (sale.loading && !sale.data) return <AdminFormTableSkeleton />;
   if (sale.error) return <ErrorState message={sale.message} onRetry={sale.reload} />;
   const current = sale.data;
 

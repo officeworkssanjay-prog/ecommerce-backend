@@ -89,6 +89,8 @@ Base URL: `/api` (through the web app) or `http://localhost:5000/api` (direct). 
 |---|---|---|---|
 | GET | `/api/admin/dashboard` | admin | **Dashboard.**  |
 | GET | `/api/admin/orders` | admin | **Orders.**  |
+| GET | `/api/admin/orders/print?ids=` | admin | **Data for labels and bills.** Up to 50 order ids, plus the seller details. |
+| PUT | `/api/admin/orders/:id/shipment` | admin | **Courier name and tracking (AWB) number.** |
 | PUT | `/api/admin/orders/:id/status` | admin | **Update order status.** Transitions are enforced; CANCELED restocks. |
 | GET | `/api/admin/users` | admin | **Users.**  |
 | POST | `/api/admin/users` | admin | **Create user.**  |

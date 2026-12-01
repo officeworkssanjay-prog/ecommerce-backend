@@ -8,7 +8,8 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { AuthUser } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { ProfileSkeleton } from "@/components/ui/Skeletons";
 import { AccountHeader, AccountPage } from "@/components/account/AccountHeader";
 import { PasswordForm } from "@/components/account/PasswordForm";
 import { ProfileForm } from "@/components/account/ProfileForm";
@@ -22,7 +23,7 @@ const LINKS = [
 
 export default function AccountOverviewPage() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
   const profile = useApi(async () => (await api.get<AuthUser>("/user/profile")).data, [], { enabled: !!user });
 
   const signOut = async () => {
@@ -55,8 +56,8 @@ export default function AccountOverviewPage() {
         ))}
       </nav>
 
-      {profile.loading && !profile.data ? (
-        <PageLoader label="Loading your profile…" className="py-10" />
+      {(authLoading || profile.loading) && !profile.data ? (
+        <ProfileSkeleton />
       ) : profile.error || !profile.data ? (
         <ErrorState message={profile.message} onRetry={profile.reload} />
       ) : (

@@ -15,7 +15,7 @@ interface Props {
 
 export function MobileMenu({ id, items, query, onQuery, onSubmit, onNavigate }: Props) {
   return (
-    <div id={id} className="space-y-4 border-b border-ink-soft bg-ink px-4 py-5 text-white lg:hidden">
+    <div id={id} className="space-y-4 border-b border-ink-soft bg-ink px-4 py-5 text-white xl:hidden">
       <form
         role="search"
         onSubmit={(e) => {

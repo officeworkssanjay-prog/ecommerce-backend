@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import type { NavLink } from "@/lib/types";
 import { activeNavId } from "./navLinks";
 
-const base = "relative flex items-center gap-1 py-2 text-[14.5px] font-medium tracking-wide transition-colors";
+const base = "relative flex items-center gap-1 whitespace-nowrap py-2 text-[14.5px] font-medium tracking-wide transition-colors";
 const tone = (item: NavLink, active: boolean) => (item.highlight ? "text-danger hover:opacity-80" : active ? "text-gold-light" : "text-cream hover:text-gold-light");
 const underline = <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gold" />;
 const dropdownLink = "block px-4 py-2 text-sm text-cream hover:bg-white/5 hover:text-gold-light";
@@ -54,7 +54,7 @@ function Dropdown({ item, active }: { item: NavLink; active: boolean }) {
 /** Desktop navigation. `activeId` marks the current item with a gold underline. */
 export function CategoryNav({ items, activeId }: { items: NavLink[]; activeId: string | null }) {
   return (
-    <nav aria-label="Shop by category" className="hidden h-full items-center gap-6 lg:flex xl:gap-9">
+    <nav aria-label="Shop by category" className="hidden h-full items-center gap-6 xl:flex 2xl:gap-9">
       {items.map((item) =>
         item.children?.length ? (
           <Dropdown key={item.id} item={item} active={activeId === item.id} />

@@ -7,7 +7,8 @@ import { useApi } from "@/lib/useApi";
 import type { Address } from "@/lib/types";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { AddressCardsSkeleton } from "@/components/ui/Skeletons";
 import { Modal } from "@/components/ui/Modal";
 import { useFeedback } from "@/components/ui/Feedback";
 import { AccountHeader, AccountPage } from "@/components/account/AccountHeader";
@@ -68,7 +69,7 @@ export default function UserAddressesPage() {
       {atLimit && <p role="status" className="text-xs text-ink/60">You have reached the limit of {MAX_ADDRESSES} addresses. Delete one to add another.</p>}
 
       {addresses.loading && !addresses.data ? (
-        <PageLoader label="Loading your addresses…" />
+        <AddressCardsSkeleton />
       ) : addresses.error || !addresses.data ? (
         <ErrorState message={addresses.message} onRetry={addresses.reload} />
       ) : list.length === 0 ? (

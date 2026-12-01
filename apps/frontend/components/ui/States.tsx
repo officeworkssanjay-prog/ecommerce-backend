@@ -7,18 +7,11 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn("h-5 w-5 animate-spin text-gold-dark", className)} aria-label="Loading" />;
 }
 
-/** Centered loading indicator for a whole section or page. */
-export function PageLoader({ label = "Loading…", className }: { label?: string; className?: string }) {
-  return (
-    <div role="status" aria-live="polite" className={cn("flex flex-1 items-center justify-center gap-3 py-24 text-sm text-ink/60", className)}>
-      <Spinner />
-      {label}
-    </div>
-  );
-}
-
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-md bg-sand/70", className)} />;
+/** One grey block. Page-shaped placeholders are in Skeletons.tsx. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  // `cn` does not merge Tailwind classes, so a default is only added when the caller did not set its own.
+  const has = (prefix: string) => className.split(" ").some((c) => c.startsWith(prefix));
+  return <span aria-hidden className={cn("block animate-pulse motion-reduce:animate-none", !has("rounded") && "rounded-md", !has("bg-") && "bg-sand/70", className)} />;
 }
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {

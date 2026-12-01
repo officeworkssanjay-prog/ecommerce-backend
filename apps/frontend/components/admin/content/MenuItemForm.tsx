@@ -19,6 +19,7 @@ type Out = z.output<typeof CreateMenuItemSchema>;
 
 /** Site pages offered while typing a link; categories are added from the catalogue. */
 const PAGES: [string, string][] = [
+  ["/", "Home"],
   ["/products", "All products"],
   ["/products?sale=true", "Sale"],
   ["/products?sort=newest", "New arrivals"],

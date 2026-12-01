@@ -8,14 +8,15 @@ import { useApi } from "@/lib/useApi";
 import { formatDate } from "@/lib/format";
 import type { Blog } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { ArticleSkeleton } from "@/components/ui/Skeletons";
 import { CommentSection } from "@/components/blog/CommentSection";
 
 export default function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { data: blog, loading, error, message, reload } = useApi(async () => (await api.get<Blog>(`/storefront/blogs/${encodeURIComponent(slug)}`)).data, [slug]);
 
-  if (loading && !blog) return <PageLoader label="Loading article…" className="min-h-[60vh]" />;
+  if (loading && !blog) return <ArticleSkeleton />;
   if (error?.isNotFound) {
     return (
       <div className="flex flex-col items-center gap-4 px-6 py-24 text-center">

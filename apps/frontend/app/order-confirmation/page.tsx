@@ -8,7 +8,8 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { Order } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { OrderConfirmationSkeleton } from "@/components/ui/Skeletons";
 import { ConfirmationView } from "@/components/order/ConfirmationView";
 
 function Confirmation() {
@@ -25,7 +26,7 @@ function Confirmation() {
 
   const orders = useApi(async () => (await api.get<Order[]>("/order/user/orders")).data, [], { enabled: !!user });
 
-  if (authLoading || !user || (orders.loading && !orders.data)) return <PageLoader label="Loading your order…" />;
+  if (authLoading || !user || (orders.loading && !orders.data)) return <OrderConfirmationSkeleton />;
   if (orders.error && !orders.data) return <ErrorState message={orders.message} onRetry={orders.reload} />;
 
   const order = orders.data?.find((o) => (orderId ? o.id === orderId : false) || (!orderId && invoice ? String(o.invoiceId) === invoice : false));
@@ -49,7 +50,7 @@ function Confirmation() {
 
 export default function OrderConfirmationPage() {
   return (
-    <Suspense fallback={<PageLoader label="Loading your order…" />}>
+    <Suspense fallback={<OrderConfirmationSkeleton />}>
       <Confirmation />
     </Suspense>
   );

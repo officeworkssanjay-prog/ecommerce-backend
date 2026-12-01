@@ -268,6 +268,9 @@ model Order {
   codFee         Decimal @default(0) @db.Decimal(12, 2)
   giftWrap       Boolean @default(false)
   giftWrapFee    Decimal @default(0) @db.Decimal(12, 2)
+  gstPercent     Decimal? @db.Decimal(5, 2) // GST rate included in the price when the order was placed
+  courierName    String?        // Filled in by the admin when the parcel is booked
+  trackingNumber String?        // Courier AWB number, printed as the label barcode
 
   // Immutable JSON snapshots
   orderAddress   Json           // Full shipping & billing snapshot
@@ -539,6 +542,10 @@ model GeneralSetting {
   prepaidDiscountPercent Decimal @default(0) @db.Decimal(5, 2) // % off for online (prepaid) orders
   codFee       Decimal  @default(0) @db.Decimal(12, 2)         // flat fee added to cash-on-delivery orders
   giftWrapFee  Decimal  @default(0) @db.Decimal(12, 2)         // optional gift wrap price
+  legalName    String?                                         // business name printed on labels and bills
+  gstin        String?
+  gstPercent   Decimal  @default(0) @db.Decimal(5, 2)          // GST already included in prices
+  hsnCode      String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

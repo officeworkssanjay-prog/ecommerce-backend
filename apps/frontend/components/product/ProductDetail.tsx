@@ -5,7 +5,8 @@ import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { Pagination, Product, ProductType } from "@/lib/types";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { ProductDetailSkeleton, ProductStripSkeleton } from "@/components/ui/Skeletons";
 import { buttonClasses } from "@/components/ui/Button";
 import { StarRating } from "@/components/catalog/StarRating";
 import { useWishlist } from "@/components/catalog/useWishlist";
@@ -22,7 +23,7 @@ const TYPE_LABELS: Partial<Record<ProductType, string>> = { BEST_PRODUCT: "Bests
 export function ProductDetail({ slug }: { slug: string }) {
   const { data: product, loading, error, message, reload } = useApi(async () => (await api.get<Product>(`/storefront/products/${encodeURIComponent(slug)}`)).data, [slug]);
   const categorySlug = product?.category?.slug;
-  const { data: others } = useApi(
+  const { data: others, loading: othersLoading } = useApi(
     async () => {
       const res = await api.get<{ products: Product[]; pagination: Pagination }>(`/storefront/products?category=${encodeURIComponent(categorySlug ?? "")}&sort=popular&limit=12`);
       return res.data.products;
@@ -32,7 +33,7 @@ export function ProductDetail({ slug }: { slug: string }) {
   );
   const wishlist = useWishlist();
 
-  if (loading && !product) return <PageLoader label="Loading product…" className="min-h-[60vh]" />;
+  if (loading && !product) return <ProductDetailSkeleton />;
   if (error || !product) {
     return error?.isNotFound ? (
       <div className="flex flex-col items-center gap-4 px-6 py-24 text-center">
@@ -110,7 +111,7 @@ export function ProductDetail({ slug }: { slug: string }) {
 
       <CompleteTheLook key={product.id + companions.map((c) => c.id).join()} current={product} companions={companions} />
       <ReviewsSection productId={product.id} reviews={reviews} />
-      <RelatedProducts products={related} wishlist={wishlist} />
+      {othersLoading && !others ? <ProductStripSkeleton className="pt-14" /> : <RelatedProducts products={related} wishlist={wishlist} />}
       <RecentlyViewed currentSlug={product.slug} />
     </div>
   );

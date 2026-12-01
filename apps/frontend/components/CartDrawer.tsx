@@ -7,6 +7,7 @@ import { useCart } from "@/context/CartContext";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatPrice } from "@/lib/format";
+import { PriceSkeleton } from "@/components/ui/Skeletons";
 import type { ShippingRule } from "@/lib/types";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { CartLine, pricedFor } from "@/components/cart/CartLine";
@@ -95,7 +96,7 @@ export function CartDrawer() {
               )}
               <div className="flex items-baseline justify-between" aria-live="polite">
                 <span className="text-sm text-ink/70">Subtotal</span>
-                <span className="font-serif text-2xl text-ink">{pricing ? formatPrice(pricing.subTotal) : loading ? "…" : "—"}</span>
+                <span className="font-serif text-2xl text-ink">{pricing ? formatPrice(pricing.subTotal) : loading ? <PriceSkeleton className="h-7 w-24" /> : "—"}</span>
               </div>
               <p className="text-xs text-ink/60">Shipping, taxes and offers calculated at checkout.</p>
               <div className="grid grid-cols-2 gap-3">

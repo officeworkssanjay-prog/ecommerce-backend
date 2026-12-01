@@ -9,7 +9,8 @@ import type { Order } from "@/lib/types";
 import { formatDate, formatMoney, humanize } from "@/lib/format";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { OrderRowsSkeleton } from "@/components/ui/Skeletons";
 import { Modal } from "@/components/ui/Modal";
 import { useFeedback } from "@/components/ui/Feedback";
 import { AccountHeader, AccountPage } from "@/components/account/AccountHeader";
@@ -50,12 +51,7 @@ export default function UserOrdersPage() {
       <AccountHeader title="My orders" description="Your order history and delivery progress." />
 
       {orders.loading && !orders.data ? (
-        <div role="status" aria-live="polite" className="space-y-4">
-          <span className="sr-only">Loading your orders…</span>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-24 w-full" />
-          ))}
-        </div>
+        <OrderRowsSkeleton />
       ) : orders.error || !orders.data ? (
         <ErrorState message={orders.message} onRetry={orders.reload} />
       ) : orders.data.length === 0 ? (

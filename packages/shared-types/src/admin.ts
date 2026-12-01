@@ -34,6 +34,24 @@ export const UpdateOrderStatusSchema = z
   .object({ orderStatus: OrderStatusEnum.optional(), paymentStatus: PaymentStatusEnum.optional() })
   .refine((o) => o.orderStatus !== undefined || o.paymentStatus !== undefined, { message: "Provide an order status or a payment status" });
 
+/** Orders to print in one go, e.g. ?ids=<uuid>,<uuid> */
+export const PrintOrdersQuerySchema = z.object({
+  ids: z
+    .string({ required_error: "Select at least one order" })
+    .transform((v) => [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))])
+    .pipe(z.array(uuid("Order")).min(1, "Select at least one order").max(50, "Print at most 50 orders at a time")),
+});
+
+const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
+export const UpdateShipmentSchema = z.object({
+  courierName: z.preprocess(blankToNull, z.string().trim().max(60, "Must be at most 60 characters").nullable()),
+  // Letters, digits and dashes only, so the number always prints as a scannable barcode.
+  trackingNumber: z.preprocess(
+    blankToNull,
+    z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,30}$/, "Use 4 to 30 letters, digits or dashes").nullable()
+  ),
+});
+
 export const AdminUsersQuerySchema = z.object({
   role: z.preprocess(emptyToUndefined, RoleEnum.optional()),
   status: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
@@ -251,6 +269,13 @@ export const UpdateGeneralSettingSchema = z.object({
   prepaidDiscountPercent: z.coerce.number().min(0, "Cannot be negative").max(100, "Cannot exceed 100").default(0),
   codFee: money("COD fee").default(0),
   giftWrapFee: money("Gift wrap fee").default(0),
+  legalName: z.preprocess(blankToNull, optionalText(120)),
+  gstin: z.preprocess(
+    blankToNull,
+    z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/, "Enter a valid 15-character GSTIN").nullish()
+  ),
+  gstPercent: z.coerce.number().min(0, "Cannot be negative").max(100, "Cannot exceed 100").optional(),
+  hsnCode: z.preprocess(blankToNull, z.string().trim().regex(/^\d{4,8}$/, "Enter 4 to 8 digits").nullish()),
 });
 
 export const UpdateEmailSettingSchema = z.object({

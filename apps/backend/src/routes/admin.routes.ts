@@ -35,6 +35,8 @@ import {
   UpdateGeneralSettingSchema,
   UpdateMenuItemSchema,
   UpdateOrderStatusSchema,
+  PrintOrdersQuerySchema,
+  UpdateShipmentSchema,
   UpdatePaymentGatewaySchema,
   UpdateProductAdminSchema,
   UpdatePusherSettingSchema,
@@ -96,6 +98,8 @@ router.put("/reviews/:id/status", validate({ ...id, body: ReviewStatusSchema }),
 
 // 8. Orders & logistics pipeline
 router.get("/orders", validate({ query: AdminOrdersQuerySchema }), C.getOrders);
+router.get("/orders/print", validate({ query: PrintOrdersQuerySchema }), C.getOrdersForPrint);
+router.put("/orders/:id/shipment", validate({ ...id, body: UpdateShipmentSchema }), C.updateShipment);
 router.put("/orders/:id/status", validate({ ...id, body: UpdateOrderStatusSchema }), C.updateOrderStatus);
 
 // 9. Promotions, flash sale, coupons, shipping
