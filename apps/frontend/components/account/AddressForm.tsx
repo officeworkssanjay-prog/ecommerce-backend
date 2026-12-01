@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox, FormError, Input, Select } from "@/components/ui/Field";
 import { PincodeNote } from "@/components/pincode/PincodeNote";
 import { usePincode } from "@/components/pincode/usePincode";
+import { PlaceNote } from "@/components/pincode/PlaceNote";
+import { fillEmpty, usePincodePlace } from "@/components/pincode/usePincodePlace";
+import type { Place } from "@/components/pincode/usePincodePlace";
 
 type FormIn = z.input<typeof AddressInputSchema>;
 type FormOut = z.output<typeof AddressInputSchema>;
@@ -34,6 +37,8 @@ export function AddressForm({ initial, onSave, onCancel, submitLabel = "Save add
     register,
     handleSubmit,
     setError,
+    setValue,
+    getValues,
     control,
     formState: { errors, isSubmitting },
   } = useForm<FormIn, unknown, FormOut>({
@@ -54,7 +59,20 @@ export function AddressForm({ initial, onSave, onCancel, submitLabel = "Save add
       : { country: "", addressType: "home", isDefault: false, ...defaults },
   });
 
-  const zip = useWatch({ control, name: "zipCode" });
+  const [zip, city, stateName, country] = useWatch({ control, name: ["zipCode", "city", "state", "country"] });
+  // Other countries have 6-digit codes too
+  const inIndia = !country?.trim() || country.trim().toLowerCase() === "india";
+  const filled = useRef<Place>({ city: "", state: "" });
+  const fill = (city: string, state: string) => {
+    setValue("city", city, { shouldValidate: true, shouldDirty: true });
+    setValue("state", state, { shouldValidate: true, shouldDirty: true });
+    if (!getValues("country")?.trim()) setValue("country", "India", { shouldValidate: true, shouldDirty: true });
+  };
+  const place = usePincodePlace(inIndia ? zip : undefined, (p) => {
+    const now = getValues();
+    fill(fillEmpty(now.city, filled.current.city, p.city), fillEmpty(now.state, filled.current.state, p.state));
+    filled.current = p;
+  });
   const pincode = usePincode(checkPincode ? zip : undefined);
 
   const submit = handleSubmit(async (values) => {
@@ -78,15 +96,14 @@ export function AddressForm({ initial, onSave, onCancel, submitLabel = "Save add
           <option value="office">Office</option>
         </Select>
         <Input label="Street address" autoComplete="street-address" required className="sm:col-span-2" error={errors.address?.message} {...register("address")} />
-        <Input label="City" autoComplete="address-level2" required error={errors.city?.message} {...register("city")} />
-        <Input label="State" autoComplete="address-level1" required error={errors.state?.message} {...register("state")} />
         <Input label="Postal code" autoComplete="postal-code" required error={errors.zipCode?.message} {...register("zipCode")} />
         <Input label="Country" autoComplete="country-name" required error={errors.country?.message} {...register("country")} />
-        {checkPincode && (
-          <div className="sm:col-span-2" aria-live="polite">
-            <PincodeNote state={pincode} />
-          </div>
-        )}
+        <div className="space-y-1.5 empty:hidden sm:col-span-2" aria-live="polite">
+          {checkPincode && <PincodeNote state={pincode} />}
+          <PlaceNote state={place} city={city} stateName={stateName} onUse={(p) => fill(p.city, p.state)} />
+        </div>
+        <Input label="City" autoComplete="address-level2" required error={errors.city?.message} {...register("city")} />
+        <Input label="State" autoComplete="address-level1" required error={errors.state?.message} {...register("state")} />
       </div>
       {allowDefault && <Checkbox label="Make this my default address" {...register("isDefault")} />}
       <div className="flex justify-end gap-3">

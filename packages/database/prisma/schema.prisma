@@ -629,6 +629,14 @@ model ServiceablePincode {
   updatedAt    DateTime @updatedAt
 }
 
+/// City and state of a pincode, saved from India Post so it is asked only once.
+model PincodePlace {
+  pincode   String   @id
+  city      String
+  state     String
+  createdAt DateTime @default(now())
+}
+
 /// "Notify me when back in stock" requests from buyers.
 model StockAlert {
   id         String    @id @default(uuid())

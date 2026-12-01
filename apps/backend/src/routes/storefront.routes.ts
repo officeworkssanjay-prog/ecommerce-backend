@@ -13,10 +13,12 @@ import {
 import { z } from "zod";
 import { StorefrontController } from "../controllers/storefront.controller";
 import { authenticate } from "../middlewares/auth.middleware";
+import { createLimiter } from "../middlewares/rate-limit";
 import { validate } from "../middlewares/validate";
 import { asyncHandler } from "../utils/errors";
 
 const router = Router();
+const placeLimiter = createLimiter(15, 60, "Too many pincode lookups. Please try again later.");
 
 // Homepage & Core Catalog
 router.get("/home", asyncHandler(StorefrontController.getHomeData));
@@ -28,6 +30,7 @@ router.get("/content", asyncHandler(StorefrontController.getContent));
 router.get("/navigation", asyncHandler(StorefrontController.getNavigation));
 router.get("/brands", asyncHandler(StorefrontController.getBrands));
 router.get("/pincode/:pincode", validate({ params: PincodeParamSchema }), asyncHandler(StorefrontController.checkPincode));
+router.get("/pincode/:pincode/place", placeLimiter, validate({ params: PincodeParamSchema }), asyncHandler(StorefrontController.getPincodePlace));
 router.post("/products/:slug/notify", validate({ params: SlugParamSchema, body: StockAlertSchema }), asyncHandler(StorefrontController.createStockAlert));
 router.get("/shipping-rules", asyncHandler(StorefrontController.getShippingRules));
 

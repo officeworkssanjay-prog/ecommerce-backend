@@ -5,6 +5,7 @@ import { ProductFilterInput, mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
 import { checkPincode } from "../services/pincode.service";
+import { findPlace } from "../services/pincode-place.service";
 import { SalePrice, activeSalePrices, withSalePrice } from "../services/flash-sale.service";
 import { effectivePriceCents } from "../services/pricing.service";
 import { correctSpelling, searchWhere } from "../services/search.service";
@@ -489,6 +490,11 @@ export class StorefrontController {
   static async checkPincode(req: Request, res: Response) {
     const result = await checkPincode(prisma, req.params.pincode);
     return res.json({ success: true, data: result });
+  }
+
+  /** City and state of a pincode, to fill in address forms. */
+  static async getPincodePlace(req: Request, res: Response) {
+    return res.json({ success: true, data: await findPlace(req.params.pincode) });
   }
 
   /** "Notify me" request for a sold-out product. Idempotent per product + email. */
