@@ -82,6 +82,7 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
   const now = new Date();
   const sale = await activeSalePrices(db, now);
 
+  const optionStock = new Map<string, { left: number; label: string }>();
   const lines = items.map((item): PricedLine => {
     const product = byId.get(item.productId);
     if (!product) {
@@ -114,6 +115,10 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
       }
     }
 
+    for (const [group, option] of Object.entries(chosen)) {
+      const row = product.variants.flatMap((v) => v.items).find((o) => o.id === option.id);
+      if (row && row.stock !== null) optionStock.set(row.id, { left: row.stock, label: `${product.name} (${group}: ${option.name})` });
+    }
     const variantTotalCents = Object.values(chosen).reduce((sum, o) => sum + toCents(o.price), 0);
 
     return {
@@ -143,7 +148,31 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
     }
   }
 
+  for (const [optionId, qty] of wantedOptions(lines)) {
+    const stock = optionStock.get(optionId);
+    if (stock && stock.left < qty) {
+      throw AppError.conflict(stock.left <= 0 ? `"${stock.label}" is out of stock` : `Only ${stock.left} of "${stock.label}" left in stock`);
+    }
+  }
+
   return lines;
+}
+
+/** Pieces wanted per chosen option value. */
+export function wantedOptions(lines: { qty: number; variants?: unknown }[]): [string, number][] {
+  const wanted = new Map<string, number>();
+  for (const line of lines) {
+    for (const option of Object.values((line.variants ?? {}) as Record<string, { id?: string }>)) {
+      if (option?.id) wanted.set(option.id, (wanted.get(option.id) ?? 0) + line.qty);
+    }
+  }
+  return [...wanted].sort(([a], [b]) => a.localeCompare(b));
+}
+
+/** When stock is counted per value, the product's stock is the sum of its values. */
+export async function syncProductStock(db: Db, productId: string) {
+  const values = await db.productVariantItem.findMany({ where: { stock: { not: null }, status: true, variant: { productId, status: true } }, select: { stock: true } });
+  if (values.length) await db.product.update({ where: { id: productId }, data: { qty: values.reduce((sum, v) => sum + v.stock!, 0) } });
 }
 
 /** Validates a coupon for this cart and user. Throws AppError(400) with a reason when it can't be used. */

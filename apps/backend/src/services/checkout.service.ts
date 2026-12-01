@@ -1,7 +1,7 @@
 import { prisma, Prisma, OrderStatus, PaymentStatus } from "@ecommerce/database";
 import { CheckoutInput, VerifyPaymentInput } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
-import { Db, fromCents, priceOrder, toCents } from "./pricing.service";
+import { Db, fromCents, priceOrder, syncProductStock, toCents, wantedOptions } from "./pricing.service";
 import { assertPaymentMethod, gatewayTerms, getPaymentAvailability } from "./payment-methods";
 import { checkPincode } from "./pincode.service";
 import { createGatewayOrder, verifyPaymentSignature } from "./razorpay.service";
@@ -21,13 +21,17 @@ const isInvoiceCollision = (err: unknown) =>
 export async function restockOrder(tx: Db, orderId: string) {
   const order = await tx.order.findUnique({
     where: { id: orderId },
-    select: { coupon: true, orderProducts: { select: { productId: true, qty: true } } },
+    select: { coupon: true, orderProducts: { select: { productId: true, qty: true, variants: true } } },
   });
   if (!order) return;
 
   for (const line of order.orderProducts) {
     await tx.product.update({ where: { id: line.productId }, data: { qty: { increment: line.qty } } });
   }
+  for (const [id, qty] of wantedOptions(order.orderProducts)) {
+    await tx.productVariantItem.updateMany({ where: { id, stock: { not: null } }, data: { stock: { increment: qty } } });
+  }
+  for (const productId of new Set(order.orderProducts.map((l) => l.productId))) await syncProductStock(tx, productId);
   const code = (order.coupon as { code?: string } | null)?.code;
   if (code) {
     await tx.coupon.updateMany({ where: { code, totalUsed: { gt: 0 } }, data: { totalUsed: { decrement: 1 } } });
@@ -139,6 +143,12 @@ export class CheckoutService {
           data: { qty: { decrement: qty } },
         });
         if (res.count !== 1) throw AppError.conflict(`"${name}" is no longer available in the requested quantity`);
+      }
+      for (const [id, qty] of wantedOptions(priced.lines)) {
+        const res = await tx.productVariantItem.updateMany({ where: { id, stock: { gte: qty } }, data: { stock: { decrement: qty } } });
+        if (res.count === 1) continue;
+        const option = await tx.productVariantItem.findUnique({ where: { id }, select: { name: true, stock: true, variant: { select: { name: true } } } });
+        if (!option || option.stock !== null) throw AppError.conflict(`${option ? `${option.variant.name} ${option.name}` : "An option in your cart"} is no longer available in the requested quantity`);
       }
 
       if (priced.coupon) {

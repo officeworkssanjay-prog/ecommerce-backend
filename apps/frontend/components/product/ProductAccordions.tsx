@@ -1,12 +1,11 @@
-import type { ReactNode } from "react";
-import { Lock, RotateCcw, Truck } from "lucide-react";
-import type { Product } from "@/lib/types";
+"use client";
 
-const trust = [
-  { icon: Truck, text: "Free shipping above ₹499" },
-  { icon: RotateCcw, text: "7-Day Easy Returns" },
-  { icon: Lock, text: "Secure Payments" },
-];
+import type { ReactNode } from "react";
+import { Gem, Lock, RotateCcw, Truck } from "lucide-react";
+import type { Product } from "@/lib/types";
+import { useStore } from "@/context/StoreContext";
+
+const ICONS = [Truck, RotateCcw, Lock, Gem];
 
 function Paragraphs({ text }: { text: string }) {
   return (
@@ -22,6 +21,11 @@ function Paragraphs({ text }: { text: string }) {
 }
 
 export function ProductAccordions({ product }: { product: Product }) {
+  const { content, fill } = useStore();
+  const trust = content.product.items.flatMap((p, i) => {
+    const text = fill(p.text);
+    return text === null ? [] : [{ icon: ICONS[i % ICONS.length], text }];
+  });
   const description = product.longDescription || product.shortDescription;
   const details: [string, string][] = [];
   if (product.category?.name) details.push(["Category", product.category.name]);
@@ -43,21 +47,21 @@ export function ProductAccordions({ product }: { product: Product }) {
         </dl>
       ),
     }] : []),
-    {
+    ...(trust.length > 0 ? [{
       title: "Shipping & Returns",
       body: (
         <ul className="list-disc space-y-1 pl-5">
-          <li>Free shipping above ₹499.</li>
-          <li>7-day easy returns.</li>
-          <li>Secure payments: UPI, Cards and Cash on Delivery.</li>
+          {trust.map(({ text }) => (
+            <li key={text}>{text}</li>
+          ))}
         </ul>
       ),
-    },
+    }] : []),
   ];
 
   return (
     <div className="space-y-6">
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <ul className={trust.length > 3 ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1 gap-3 sm:grid-cols-3"}>
         {trust.map(({ icon: Icon, text }) => (
           <li key={text} className="flex items-center gap-2 border border-sand bg-white px-3 py-2.5 text-xs text-ink/80">
             <Icon className="h-4 w-4 shrink-0 text-gold-dark" aria-hidden />

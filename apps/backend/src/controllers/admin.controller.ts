@@ -2,8 +2,10 @@ import { Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma, Prisma, OrderStatus, PaymentStatus, Role } from "@ecommerce/database";
 import type { ProductVariantInput } from "@ecommerce/shared-types";
+import { mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { changeOrderStatus } from "../services/order-status";
+import { syncProductStock } from "../services/pricing.service";
 import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
@@ -269,6 +271,16 @@ function claimRow<T>(rows: Map<string, T>, id: string | undefined, field: string
   return row;
 }
 
+/** Stock can be counted for one option only (sizes or colours, not their combinations), and then for each of its values. */
+function assertOptionStock(groups: { visible: boolean; stock: number | null }[][]) {
+  const counted = groups.flatMap((items, g) => (items.some((i) => i.stock !== null) ? [g] : []));
+  if (counted.length > 1) throw fieldError(`variants.${counted[1]}.items.0.stock`, "Stock can be counted for one option only");
+  for (const g of counted) {
+    const missing = groups[g].findIndex((i) => i.visible && i.stock === null);
+    if (missing >= 0) throw fieldError(`variants.${g}.items.${missing}.stock`, "Enter the stock of every value, or leave all empty");
+  }
+}
+
 /**
  * Makes the option groups match the submitted list. Rows sent with an id keep it (carts refer to value ids)
  * and their status; rows left out are deleted.
@@ -282,10 +294,12 @@ async function saveVariants(tx: Prisma.TransactionClient, productId: string, var
     const itemsLeft = new Map((group?.items ?? []).map((i) => [i.id, i]));
     const rows = items.map((item, i) => {
       const row = claimRow(itemsLeft, item.id, `variants.${g}.items.${i}.id`);
-      return { row, name: item.name, price: item.price, isDefault: item.isDefault, visible: row?.status ?? true };
+      return { row, name: item.name, price: item.price, isDefault: item.isDefault, visible: row?.status ?? true, stock: item.stock === undefined ? (row?.stock ?? null) : item.stock };
     });
     return { group, name, items: withDefault(rows), removed: [...itemsLeft.keys()] };
   });
+
+  assertOptionStock(groups.map((g) => g.items));
 
   const createdAt = increasingTimes();
   await tx.productVariant.deleteMany({ where: { id: { in: [...groupsLeft.keys()] } } });
@@ -294,14 +308,14 @@ async function saveVariants(tx: Prisma.TransactionClient, productId: string, var
     if (group && group.name !== name) await tx.productVariant.update({ where: { id: groupId }, data: { name } });
     if (removed.length) await tx.productVariantItem.deleteMany({ where: { id: { in: removed } } });
 
-    for (const { row, name, price, isDefault } of items) {
-      if (!row || (row.name === name && Number(row.price) === price && row.isDefault === isDefault)) continue;
-      await tx.productVariantItem.update({ where: { id: row.id }, data: { name, price, isDefault } });
+    for (const { row, name, price, isDefault, stock } of items) {
+      if (!row || (row.name === name && Number(row.price) === price && row.isDefault === isDefault && row.stock === stock)) continue;
+      await tx.productVariantItem.update({ where: { id: row.id }, data: { name, price, isDefault, stock } });
     }
     const added = items.filter((i) => !i.row);
     if (added.length) {
       await tx.productVariantItem.createMany({
-        data: added.map(({ name, price, isDefault }) => ({ productVariantId: groupId, name, price, isDefault, createdAt: createdAt() })),
+        data: added.map(({ name, price, isDefault, stock }) => ({ productVariantId: groupId, name, price, isDefault, stock, createdAt: createdAt() })),
       });
     }
   }
@@ -316,6 +330,7 @@ function saveProduct({ gallery, variants, ...data }: any, id?: string) {
       const product = id ? await tx.product.update({ where: { id }, data }) : await tx.product.create({ data });
       if (gallery) await saveGallery(tx, product.id, gallery);
       if (variants) await saveVariants(tx, product.id, variants);
+      await syncProductStock(tx, product.id);
       return tx.product.findUniqueOrThrow({ where: { id: product.id }, include: productRows });
     },
     { timeout: 20_000 }
@@ -516,6 +531,23 @@ export class AdminController {
   static createMenuItem = menuItems.create;
   static updateMenuItem = menuItems.update;
   static deleteMenuItem = menuItems.remove;
+
+  static getStoreContent = asyncHandler(async (_req, res) => {
+    const row = await prisma.storeContent.findUnique({ where: { id: "main" } });
+    return res.json({ success: true, data: mergeStoreContent(row?.data) });
+  });
+
+  static updateStoreContent = asyncHandler(async (req, res) => {
+    const data = await prisma.$transaction(async (tx) => {
+      // Two admins saving different sections must not undo each other.
+      await tx.$executeRaw`INSERT INTO "StoreContent" ("id", "data", "updatedAt") VALUES ('main', '{}', NOW()) ON CONFLICT ("id") DO NOTHING`;
+      const [row] = await tx.$queryRaw<{ data: Prisma.JsonObject }[]>`SELECT "data" FROM "StoreContent" WHERE "id" = 'main' FOR UPDATE`;
+      const next = { ...row.data, ...req.body };
+      await tx.storeContent.update({ where: { id: "main" }, data: { data: next } });
+      return next;
+    });
+    return reply(res, "Store content saved", mergeStoreContent(data));
+  });
 
   static getFooterSetting = asyncHandler(async (_req, res) => {
     return res.json({ success: true, data: await prisma.footerSetting.findUnique({ where: { id: "main" } }) });

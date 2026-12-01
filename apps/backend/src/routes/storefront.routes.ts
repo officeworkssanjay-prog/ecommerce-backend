@@ -24,6 +24,7 @@ router.get("/products", validate({ query: ProductFilterSchema }), asyncHandler(S
 router.get("/products/:slug", validate({ params: SlugParamSchema }), asyncHandler(StorefrontController.getProductBySlug));
 router.get("/flash-sale", asyncHandler(StorefrontController.getFlashSale));
 router.get("/categories", asyncHandler(StorefrontController.getCategories));
+router.get("/content", asyncHandler(StorefrontController.getContent));
 router.get("/navigation", asyncHandler(StorefrontController.getNavigation));
 router.get("/brands", asyncHandler(StorefrontController.getBrands));
 router.get("/pincode/:pincode", validate({ params: PincodeParamSchema }), asyncHandler(StorefrontController.checkPincode));

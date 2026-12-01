@@ -7,6 +7,7 @@ import {
   BadgePercent,
   BookOpen,
   Boxes,
+  FileText,
   FolderTree,
   ExternalLink,
   Gem,
@@ -73,6 +74,7 @@ const NAV = [
     items: [
       { href: "/admin/menu", label: "Main menu", icon: PanelTop },
       { href: "/admin/footer", label: "Footer", icon: PanelBottom },
+      { href: "/admin/content", label: "Store content", icon: FileText },
       { href: "/admin/blogs", label: "Blog posts", icon: BookOpen },
       { href: "/admin/comments", label: "Comments", icon: MessageSquare },
       { href: "/admin/messages", label: "Messages", icon: Inbox },

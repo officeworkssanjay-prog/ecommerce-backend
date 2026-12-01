@@ -242,6 +242,7 @@ model ProductVariantItem {
   name             String         // e.g., "Small", "Red"
   price            Decimal @default(0) @db.Decimal(12, 2) // Extra modifier cost added to base price
   isDefault        Boolean        @default(false)
+  stock            Int?           // Pieces of this value; empty = only the product's stock counts
   status           Boolean        @default(true)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -661,6 +662,12 @@ model MenuItem {
 }
 
 /// Single row (id "main"): everything in the footer that is not a link column.
+model StoreContent {
+  id        String   @id @default("main")
+  data      Json     // Sections of StoreContentSchema (shared-types) the admin has changed
+  updatedAt DateTime @updatedAt
+}
+
 model FooterSetting {
   id              String   @id @default("main")
   brandName       String

@@ -20,7 +20,7 @@ interface FormProps {
   hiddenIds: Set<string>;
 }
 
-const itemGrid = "grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8.5rem]";
+const itemGrid = "grid grid-cols-[minmax(0,1fr)_5.5rem_5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_6rem_8.5rem]";
 
 function Alert({ message }: { message?: string }) {
   if (!message) return null;
@@ -41,7 +41,7 @@ export function VariantsField(props: FormProps) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border border-sand p-4">
       <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-ink/70">Options (size, colour…)</legend>
-      <p className="text-xs text-ink/55">Shoppers pick one value of each option. The extra price is added to the product price. Leave empty if the product comes one way only.</p>
+      <p className="text-xs text-ink/55">Shoppers pick one value of each option. The extra price is added to the product price. Leave empty if the product comes one way only. Fill in Stock to count pieces per value (for one option only, e.g. each size); the product&apos;s stock is then their total.</p>
       <Alert message={errorText(props.errors.variants)} />
 
       {fields.map((group, g) => (
@@ -113,6 +113,7 @@ function OptionGroup({ control, register, setValue, errors, hiddenIds, g, hidden
         <div aria-hidden className={`${itemGrid} text-xs font-semibold uppercase tracking-wider text-ink/70`}>
           <span>Value</span>
           <span>Extra price</span>
+          <span>Stock</span>
         </div>
         <ul ref={list} className="flex flex-col gap-3 sm:gap-2">
           {fields.map((field, i) => {
@@ -123,7 +124,8 @@ function OptionGroup({ control, register, setValue, errors, hiddenIds, g, hidden
               <li key={field.key} className={`${itemGrid} items-start`}>
                 <Input aria-label={`Value ${i + 1} of ${title}`} placeholder="e.g. 2.4" required {...register(`variants.${g}.items.${i}.name`)} error={errorText(itemErrors?.name) ?? errorText(itemErrors?.id)} />
                 <Input aria-label={`Extra price of ${name}`} type="number" step="0.01" min="0" {...register(`variants.${g}.items.${i}.price`)} error={errorText(itemErrors?.price)} />
-                <div className="col-span-2 flex h-8 items-center justify-between gap-2 sm:col-span-1 sm:h-10">
+                <Input aria-label={`Stock of ${name}`} type="number" step="1" min="0" placeholder="-" {...register(`variants.${g}.items.${i}.stock`)} error={errorText(itemErrors?.stock)} />
+                <div className="col-span-3 flex h-8 items-center justify-between gap-2 sm:col-span-1 sm:h-10">
                   {isHidden(item?.id) ? (
                     <Badge>Hidden</Badge>
                   ) : (

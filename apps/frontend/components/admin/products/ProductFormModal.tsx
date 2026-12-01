@@ -115,6 +115,8 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
   const subs = options.subCategories.filter((s) => s.categoryId === categoryId);
   const children = options.childCategories.filter((c) => c.subCategoryId === subCategoryId);
 
+  const variants = useWatch({ control, name: "variants" });
+  const countedPerValue = (variants ?? []).some((g) => g.items?.some((i) => i.stock != null && (i.stock as unknown) !== ""));
   const hiddenIds = useMemo(() => hiddenOptionIds(product), [product]);
 
   // Stable, because the dialog moves the focus to itself whenever its onClose changes.
@@ -228,7 +230,7 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
         <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Price" type="number" step="0.01" min="0" required {...register("price")} error={msg("price")} />
           <Input label="Offer price" type="number" step="0.01" min="0" hint="Leave empty for no offer" {...register("offerPrice")} error={msg("offerPrice")} />
-          <Input label="Stock quantity" type="number" step="1" min="0" required {...register("qty")} error={msg("qty")} />
+          <Input label="Stock quantity" type="number" step="1" min="0" required readOnly={countedPerValue} hint={countedPerValue ? "Total of the option values below" : undefined} {...register("qty")} error={msg("qty")} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Offer starts" type="date" {...register("offerStartDate")} error={msg("offerStartDate")} />

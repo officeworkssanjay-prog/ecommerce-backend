@@ -37,6 +37,7 @@ import {
   UpdateGeneralSettingSchema,
   UpdateMenuItemSchema,
   UpdateOrderStatusSchema,
+  UpdateStoreContentSchema,
   PrintOrdersQuerySchema,
   UpdateShipmentSchema,
   UpdatePaymentGatewaySchema,
@@ -127,6 +128,8 @@ router.put("/advertisements", validate({ body: UpdateAdvertisementSchema }), C.u
 
 // 9b. Storefront menus and footer
 resource("/menu-items", { list: C.getMenuItems, create: C.createMenuItem, update: C.updateMenuItem, remove: C.deleteMenuItem }, CreateMenuItemSchema, UpdateMenuItemSchema);
+router.get("/content", C.getStoreContent);
+router.put("/content", validate({ body: UpdateStoreContentSchema }), C.updateStoreContent);
 router.get("/footer", C.getFooterSetting);
 router.put("/footer", validate({ body: UpdateFooterSettingSchema }), C.updateFooterSetting);
 

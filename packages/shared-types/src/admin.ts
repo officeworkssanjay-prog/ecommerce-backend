@@ -125,6 +125,8 @@ export const ProductVariantInputSchema = z.object({
         name: optionName("Value"),
         price: money("Extra price").default(0),
         isDefault: bool.default(false),
+        // Left out = unchanged, empty = not counted separately
+        stock: z.preprocess((v) => (v === "" ? null : v), z.coerce.number({ invalid_type_error: "Stock must be a number" }).int("Must be a whole number").min(0, "Cannot be negative").max(1_000_000).nullish()),
       })
     )
     .min(1, "Add at least one value")

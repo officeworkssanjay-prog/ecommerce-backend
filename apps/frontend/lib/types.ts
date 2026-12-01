@@ -1,3 +1,4 @@
+import type { StoreContent } from "@ecommerce/shared-types";
 /** Shapes returned by the API (money is always a plain number). Extend as pages need more fields. */
 
 export type Role = "USER" | "ADMIN";
@@ -32,7 +33,7 @@ export interface Category {
 }
 export interface Brand { id: string; name: string; slug: string; logo?: string | null; isFeatured: boolean; status: boolean }
 
-export interface VariantItem { id: string; name: string; price: number; isDefault: boolean; status: boolean }
+export interface VariantItem { id: string; name: string; price: number; isDefault: boolean; status: boolean; /** Pieces of this value; null = only the product's stock counts. */ stock?: number | null }
 export interface Variant { id: string; name: string; status: boolean; items: VariantItem[] }
 
 export type ProductType = "NEW_ARRIVAL" | "FEATURED_PRODUCT" | "TOP_PRODUCT" | "BEST_PRODUCT";
@@ -196,6 +197,13 @@ export interface Order {
 export interface Seller { siteName: string; legalName?: string | null; contactEmail?: string | null; contactPhone?: string | null; contactAddress?: string | null; gstin?: string | null; gstPercent: number; hsnCode?: string | null }
 export interface PrintOrder extends Order { orderProducts: (OrderLine & { product?: { sku?: string | null } | null })[] }
 export interface PrintData { seller: Seller | null; orders: PrintOrder[] }
+
+// ---------- Store content ----------
+export interface StoreInfo {
+  content: StoreContent;
+  contact: { email: string | null; phone: string | null; mapUrl: string | null; instagramUrl: string | null };
+  shipping: { rules: { name: string; type: string; minCost: number; cost: number }[]; freeFrom: number | null };
+}
 
 // ---------- Content ----------
 export interface BlogCategory { id: string; name: string; slug: string; status: boolean; _count?: { blogs: number } }

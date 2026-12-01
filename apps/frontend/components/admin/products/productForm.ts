@@ -9,7 +9,7 @@ export const MAX_PHOTOS = 8;
 export const MAX_GROUPS = 5;
 export const MAX_ITEMS = 30;
 
-export const newItem = (isDefault = false) => ({ name: "", price: 0, isDefault });
+export const newItem = (isDefault = false) => ({ name: "", price: 0, isDefault, stock: "" as unknown as number | null });
 export const newGroup = () => ({ name: "", items: [newItem(true)] });
 
 export const galleryOf = (p: Product) => (p.imageGallery ?? []).map((g) => g.image);
@@ -19,7 +19,7 @@ export const variantsOf = (p: Product) =>
   (p.variants ?? []).map((g) => ({
     id: g.id,
     name: g.name,
-    items: g.items.map((i) => ({ id: i.id, name: i.name, price: Number(i.price), isDefault: i.isDefault })),
+    items: g.items.map((i) => ({ id: i.id, name: i.name, price: Number(i.price), isDefault: i.isDefault, stock: i.stock ?? null })),
   }));
 
 /** Ids of groups and values that are switched off, so shoppers do not see them. */
@@ -29,11 +29,17 @@ export const hiddenOptionIds = (p: Product | null) =>
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Photos and options are sent only when they changed, so an edit of other fields never touches them. */
-export function changedOnly(values: ProductOutput, product: Product): ProductOutput {
+export function changedOnly(values: ProductOutput, product: Product): Partial<ProductOutput> {
+  const saved = new Map((product.variants ?? []).flatMap((g) => g.items.map((i) => [i.id, i.stock ?? null] as const)));
+  const { qty, ...rest } = values;
   return {
-    ...values,
+    ...rest,
+    // Stock is sent only when edited here, so orders placed meanwhile are not undone.
+    ...(qty !== product.qty && { qty }),
     gallery: same(values.gallery, galleryOf(product)) ? undefined : values.gallery,
-    variants: same(values.variants, variantsOf(product)) ? undefined : values.variants,
+    variants: same(values.variants, variantsOf(product))
+      ? undefined
+      : values.variants?.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, stock: i.id && saved.get(i.id) === (i.stock ?? null) ? undefined : i.stock })) })),
   };
 }
 

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { prisma, Prisma } from "@ecommerce/database";
 import crypto from "crypto";
-import { ProductFilterInput } from "@ecommerce/shared-types";
+import { ProductFilterInput, mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
 import { checkPincode } from "../services/pincode.service";
@@ -177,7 +177,7 @@ export class StorefrontController {
 
       // e.g. bangle size "2.4": products offering that option in any variant group
       if (size) {
-        where.variants = { some: { status: true, items: { some: { status: true, name: size } } } };
+        where.variants = { some: { status: true, items: { some: { status: true, name: size, OR: [{ stock: null }, { stock: { gt: 0 } }] } } } };
       }
 
       const byPrice = sort === "price_low" || sort === "price_high";
@@ -519,6 +519,27 @@ export class StorefrontController {
     } catch (error: any) {
       throw error;
     }
+  }
+
+  /**
+   * Texts and pictures edited by the admin, with the public contact details and shipping charges they refer to
+   */
+  static async getContent(_req: Request, res: Response) {
+    const [row, general, rules, footer] = await Promise.all([
+      prisma.storeContent.findUnique({ where: { id: "main" } }),
+      prisma.generalSetting.findFirst({ select: { contactEmail: true, contactPhone: true, mapUrl: true } }),
+      prisma.shippingRule.findMany({ where: { status: true }, orderBy: { cost: "asc" }, select: { name: true, type: true, minCost: true, cost: true } }),
+      prisma.footerSetting.findUnique({ where: { id: "main" }, select: { instagramUrl: true } }),
+    ]);
+    const free = rules.filter((r) => r.type === "min_cost" && Number(r.cost) === 0).map((r) => Number(r.minCost));
+    return res.json({
+      success: true,
+      data: {
+        content: mergeStoreContent(row?.data),
+        contact: { email: general?.contactEmail ?? null, phone: general?.contactPhone ?? null, mapUrl: general?.mapUrl ?? null, instagramUrl: footer?.instagramUrl ?? null },
+        shipping: { rules, freeFrom: free.length ? Math.min(...free) : null },
+      },
+    });
   }
 
   /**
