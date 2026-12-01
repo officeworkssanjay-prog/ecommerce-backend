@@ -14,6 +14,8 @@ Sign in at `/login` with an admin account; you are taken to `/admin/dashboard`. 
 | **Flash sale, Hero sliders, Banners** | Home-page promotions |
 | **Newsletter** | Subscriber list. Sending broadcasts is not configured yet (the page says so) |
 | **Messages** | Contact-form enquiries: read, mark unread, reply by email, delete |
+| **Main menu** | Header links: label, link, order, dropdown links, red highlight, show/hide. A new category is not added to the menu automatically |
+| **Footer** | Link columns, brand name, tagline, newsletter text, social links, payment methods and copyright |
 | **Blog posts / Comments** | Publish articles; approve or delete comments |
 | **Shipping** | Flat-cost rules, or rules that apply only above a minimum order value |
 | **Settings** | Store name/contact/currency, SMTP and Pusher (secrets are write-only: shown masked), Razorpay options and cash on delivery |

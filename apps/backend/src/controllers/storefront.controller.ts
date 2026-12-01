@@ -458,6 +458,25 @@ export class StorefrontController {
       throw error;
     }
   }
+
+  /**
+   * Header menu and footer, as arranged by the admin (active items only)
+   */
+  static async getNavigation(_req: Request, res: Response) {
+    const fields = { id: true, label: true, url: true, highlight: true } as const;
+    const orderBy = [{ serial: "asc" as const }, { createdAt: "asc" as const }];
+    const tree = (location: "HEADER" | "FOOTER") =>
+      prisma.menuItem.findMany({
+        where: { location, parentId: null, status: true },
+        orderBy,
+        select: { ...fields, children: { where: { status: true }, orderBy, select: fields } },
+      });
+
+    const [header, columns, settings] = await Promise.all([
+      tree("HEADER"),
+      tree("FOOTER"),
+      prisma.footerSetting.findUnique({ where: { id: "main" } }),
+    ]);
+    return res.json({ success: true, data: { header, footer: { columns, settings } } });
+  }
 }
-
-

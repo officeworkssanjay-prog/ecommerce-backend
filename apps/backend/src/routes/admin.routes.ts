@@ -13,6 +13,7 @@ import {
   CreateCouponSchema,
   CreateProductAdminSchema,
   CreateShippingRuleSchema,
+  CreateMenuItemSchema,
   CreatePincodeSchema,
   UpdatePincodeSchema,
   CreateSliderSchema,
@@ -30,7 +31,9 @@ import {
   UpdateCouponSchema,
   UpdateEmailSettingSchema,
   UpdateFlashSaleSchema,
+  UpdateFooterSettingSchema,
   UpdateGeneralSettingSchema,
+  UpdateMenuItemSchema,
   UpdateOrderStatusSchema,
   UpdatePaymentGatewaySchema,
   UpdateProductAdminSchema,
@@ -109,6 +112,11 @@ router.get("/stock-alerts", C.getStockAlerts);
 
 router.get("/advertisements", C.getAdvertisements);
 router.put("/advertisements", validate({ body: UpdateAdvertisementSchema }), C.updateAdvertisement);
+
+// 9b. Storefront menus and footer
+resource("/menu-items", { list: C.getMenuItems, create: C.createMenuItem, update: C.updateMenuItem, remove: C.deleteMenuItem }, CreateMenuItemSchema, UpdateMenuItemSchema);
+router.get("/footer", C.getFooterSetting);
+router.put("/footer", validate({ body: UpdateFooterSettingSchema }), C.updateFooterSetting);
 
 // 10. Blog & CMS
 resource("/blog-categories", { list: C.getBlogCategories, create: C.createBlogCategory, update: C.updateBlogCategory, remove: C.deleteBlogCategory }, CreateBlogCategorySchema, UpdateBlogCategorySchema);

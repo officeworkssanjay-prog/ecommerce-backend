@@ -610,3 +610,43 @@ model StockAlert {
   @@unique([productId, email])
   @@index([productId])
 }
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+}
+
+/// Storefront links managed by the admin. HEADER: top-level items, children form a dropdown.
+/// FOOTER: top-level items are column headings (no url), children are the links below them.
+model MenuItem {
+  id        String       @id @default(uuid())
+  location  MenuLocation
+  parentId  String?
+  label     String
+  url       String?
+  highlight Boolean      @default(false) // shown in the accent colour, e.g. "Sale"
+  serial    Int          @default(1)
+  status    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  parent    MenuItem?    @relation("MenuTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children  MenuItem[]   @relation("MenuTree")
+
+  @@index([location, parentId, serial])
+}
+
+/// Single row (id "main"): everything in the footer that is not a link column.
+model FooterSetting {
+  id              String   @id @default("main")
+  brandName       String
+  tagline         String?
+  newsletterTitle String?
+  newsletterText  String?
+  instagramUrl    String?
+  facebookUrl     String?
+  youtubeUrl      String?
+  copyright       String?
+  paymentMethods  String[]
+  updatedAt       DateTime @updatedAt
+}

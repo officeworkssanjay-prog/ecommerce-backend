@@ -225,6 +225,41 @@ export interface Coupon {
   status: boolean;
 }
 export interface Advertisement { id: string; key: string; value: { banner?: string | null; url?: string | null; status?: boolean } }
+export type MenuLocation = "HEADER" | "FOOTER";
+/** A menu link as the storefront sees it (active items only). */
+export interface NavLink {
+  id: string;
+  label: string;
+  url: string | null;
+  highlight: boolean;
+  children?: NavLink[];
+}
+export interface FooterSetting {
+  brandName: string;
+  tagline?: string | null;
+  newsletterTitle?: string | null;
+  newsletterText?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  youtubeUrl?: string | null;
+  copyright?: string | null;
+  paymentMethods: string[];
+}
+export interface Navigation {
+  header: NavLink[];
+  footer: { columns: NavLink[]; settings: FooterSetting | null };
+}
+/** A menu link as the admin edits it. */
+export interface MenuItem {
+  id: string;
+  location: MenuLocation;
+  parentId: string | null;
+  label: string;
+  url: string | null;
+  highlight: boolean;
+  serial: number;
+  status: boolean;
+}
 export interface AdminBlogComment {
   id: string;
   comment: string;

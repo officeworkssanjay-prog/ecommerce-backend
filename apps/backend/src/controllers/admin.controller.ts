@@ -139,6 +139,28 @@ const coupons = crud({
   },
 });
 
+/** Menus are two levels deep: header item > dropdown link, footer column > link. */
+const menuItems = crud({
+  label: "Menu item",
+  model: () => prisma.menuItem,
+  list: { orderBy: [{ location: "asc" }, { serial: "asc" }, { createdAt: "asc" }] },
+  prepare: async (data, existing) => {
+    const m = { ...existing, ...data };
+    if (m.parentId) {
+      if (m.parentId === existing?.id) throw fieldError("parentId", "An item cannot be placed under itself");
+      const parent = await prisma.menuItem.findUnique({ where: { id: m.parentId }, select: { location: true, parentId: true } });
+      if (!parent || parent.location !== m.location) throw fieldError("parentId", "Choose an item from the same menu");
+      if (parent.parentId) throw fieldError("parentId", "Menus can only be two levels deep");
+      if (existing && (await prisma.menuItem.count({ where: { parentId: existing.id } })) > 0) {
+        throw fieldError("parentId", "Move or delete the links under this item first");
+      }
+    }
+    const isColumn = m.location === "FOOTER" && !m.parentId;
+    if (!isColumn && !m.url) throw fieldError("url", "Link is required");
+    return isColumn ? { ...data, url: null } : data;
+  },
+});
+
 const pincodes = crud({ label: "Pincode", model: () => prisma.serviceablePincode, list: { orderBy: { pincode: "asc" } } });
 const shippingRules = crud({ label: "Shipping rule", model: () => prisma.shippingRule, list: { orderBy: { createdAt: "desc" } } });
 
@@ -315,6 +337,20 @@ export class AdminController {
   static createCoupon = coupons.create;
   static updateCoupon = coupons.update;
   static deleteCoupon = coupons.remove;
+
+  static getMenuItems = menuItems.list;
+  static createMenuItem = menuItems.create;
+  static updateMenuItem = menuItems.update;
+  static deleteMenuItem = menuItems.remove;
+
+  static getFooterSetting = asyncHandler(async (_req, res) => {
+    return res.json({ success: true, data: await prisma.footerSetting.findUnique({ where: { id: "main" } }) });
+  });
+
+  static updateFooterSetting = asyncHandler(async (req, res) => {
+    const saved = await prisma.footerSetting.upsert({ where: { id: "main" }, update: req.body, create: { ...req.body, id: "main" } });
+    return reply(res, "Footer updated", saved);
+  });
 
   static getPincodes = pincodes.list;
   static createPincode = pincodes.create;

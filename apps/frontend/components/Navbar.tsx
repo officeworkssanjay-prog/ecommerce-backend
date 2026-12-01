@@ -7,6 +7,7 @@ import { Heart, Menu, MessageSquare, Search, ShoppingBag, X } from "lucide-react
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { cn } from "@/lib/cn";
+import type { NavLink } from "@/lib/types";
 import ChatDrawer from "./ChatDrawer";
 import { ActiveCategoryNav, CategoryNav } from "./nav/CategoryNav";
 import { MobileMenu } from "./nav/MobileMenu";
@@ -17,7 +18,7 @@ import { useWishlistCount } from "./nav/useWishlistCount";
 
 const iconBtn = "relative rounded-full p-2 text-cream/90 transition-colors hover:bg-white/5 hover:text-white";
 
-export function Navbar() {
+export function Navbar({ items }: { items: NavLink[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAdmin } = useAuth();
@@ -64,8 +65,8 @@ export function Navbar() {
               <img src="/images/figma/logo.png" alt="Sawariya Jewels, home" className="h-8 w-auto object-contain sm:h-9" />
             </Link>
 
-            <Suspense fallback={<CategoryNav activeKey={null} />}>
-              <ActiveCategoryNav />
+            <Suspense fallback={<CategoryNav items={items} activeId={null} />}>
+              <ActiveCategoryNav items={items} />
             </Suspense>
 
             <div className="flex items-center gap-2 sm:gap-4">
@@ -121,7 +122,7 @@ export function Navbar() {
       </div>
 
       {searchOpen && <SearchPanel query={query} onQuery={setQuery} onSubmit={search} suggestions={categories.slice(0, 6).map((c) => c.name)} />}
-      {mobileOpen && <MobileMenu id="mobile-menu" query={query} onQuery={setQuery} onSubmit={search} onNavigate={() => setMobileOpen(false)} />}
+      {mobileOpen && <MobileMenu id="mobile-menu" items={items} query={query} onQuery={setQuery} onSubmit={search} onNavigate={() => setMobileOpen(false)} />}
 
       {canChat && <ChatDrawer isOpen={chatOpen} onClose={() => setChatOpen(false)} />}
     </header>

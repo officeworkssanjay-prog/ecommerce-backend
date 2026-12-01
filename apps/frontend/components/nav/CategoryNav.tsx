@@ -5,14 +5,15 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { activeNavKey, navItems, type NavItem } from "./navLinks";
+import type { NavLink } from "@/lib/types";
+import { activeNavId } from "./navLinks";
 
 const base = "relative flex items-center gap-1 py-2 text-[14.5px] font-medium tracking-wide transition-colors";
-const tone = (item: NavItem, active: boolean) => (item.sale ? "text-danger hover:opacity-80" : active ? "text-gold-light" : "text-cream hover:text-gold-light");
+const tone = (item: NavLink, active: boolean) => (item.highlight ? "text-danger hover:opacity-80" : active ? "text-gold-light" : "text-cream hover:text-gold-light");
 const underline = <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gold" />;
 const dropdownLink = "block px-4 py-2 text-sm text-cream hover:bg-white/5 hover:text-gold-light";
 
-function Dropdown({ item, active }: { item: NavItem; active: boolean }) {
+function Dropdown({ item, active }: { item: NavLink; active: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -38,8 +39,8 @@ function Dropdown({ item, active }: { item: NavItem; active: boolean }) {
       {open && (
         <ul className="absolute left-1/2 top-full z-50 w-48 -translate-x-1/2 rounded-xl border border-ink-soft bg-ink py-2 shadow-2xl">
           {item.children?.map((c) => (
-            <li key={c.slug}>
-              <Link href={c.href} onClick={() => setOpen(false)} className={dropdownLink}>
+            <li key={c.id}>
+              <Link href={c.url ?? "/"} onClick={() => setOpen(false)} className={dropdownLink}>
                 {c.label}
               </Link>
             </li>
@@ -50,17 +51,17 @@ function Dropdown({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-/** Desktop navigation. `activeKey` marks the current item with a gold underline. */
-export function CategoryNav({ activeKey }: { activeKey: string | null }) {
+/** Desktop navigation. `activeId` marks the current item with a gold underline. */
+export function CategoryNav({ items, activeId }: { items: NavLink[]; activeId: string | null }) {
   return (
     <nav aria-label="Shop by category" className="hidden h-full items-center gap-6 lg:flex xl:gap-9">
-      {navItems.map((item) =>
-        item.children ? (
-          <Dropdown key={item.key} item={item} active={activeKey === item.key} />
+      {items.map((item) =>
+        item.children?.length ? (
+          <Dropdown key={item.id} item={item} active={activeId === item.id} />
         ) : (
-          <Link key={item.key} href={item.href} aria-current={activeKey === item.key ? "page" : undefined} className={cn(base, tone(item, activeKey === item.key))}>
+          <Link key={item.id} href={item.url ?? "/"} aria-current={activeId === item.id ? "page" : undefined} className={cn(base, tone(item, activeId === item.id))}>
             {item.label}
-            {activeKey === item.key && underline}
+            {activeId === item.id && underline}
           </Link>
         )
       )}
@@ -69,8 +70,8 @@ export function CategoryNav({ activeKey }: { activeKey: string | null }) {
 }
 
 /** Reads the URL, so it must sit inside <Suspense>. */
-export function ActiveCategoryNav() {
+export function ActiveCategoryNav({ items }: { items: NavLink[] }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  return <CategoryNav activeKey={activeNavKey(pathname, params)} />;
+  return <CategoryNav items={items} activeId={activeNavId(items, pathname, params)} />;
 }

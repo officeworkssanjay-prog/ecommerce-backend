@@ -169,6 +169,43 @@ export const UpdateAdvertisementSchema = z.object({
     .passthrough(),
 });
 
+// ---------- storefront menus ----------
+export const MenuLocationEnum = z.enum(["HEADER", "FOOTER"], { errorMap: () => ({ message: "Choose the header or the footer" }) });
+
+const menuItemShape = z.object({
+  location: MenuLocationEnum,
+  parentId: nullableUuid("Parent"),
+  label: z.string({ required_error: "Label is required" }).trim().min(1, "Label is required").max(40, "Label must be at most 40 characters"),
+  url: z.preprocess((v) => (v === "" ? null : v), link.nullish()),
+  highlight: bool.default(false),
+  serial: z.coerce.number({ invalid_type_error: "Order must be a number" }).int("Order must be a whole number").min(0, "Order cannot be negative").max(1000).default(1),
+  status: bool.default(true),
+});
+export const CreateMenuItemSchema = menuItemShape;
+/** An item never moves between the header and the footer. */
+export const UpdateMenuItemSchema = atLeastOne(menuItemShape.omit({ location: true }));
+
+const socialUrl = (label: string) =>
+  z.preprocess(
+    (v) => (v === "" ? null : v),
+    z.string().trim().url(`Enter a valid ${label} URL`).max(300).regex(/^https?:\/\//i, `Enter a valid ${label} URL`).nullish()
+  );
+export const UpdateFooterSettingSchema = z.object({
+  brandName: name("Brand name", 60),
+  tagline: optionalText(200),
+  newsletterTitle: optionalText(80),
+  newsletterText: optionalText(200),
+  instagramUrl: socialUrl("Instagram"),
+  facebookUrl: socialUrl("Facebook"),
+  youtubeUrl: socialUrl("YouTube"),
+  copyright: optionalText(100),
+  /** A list, or one comma-separated string as typed in the admin form. */
+  paymentMethods: z.preprocess(
+    (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v),
+    z.array(z.string().trim().min(1).max(30, "Each name must be at most 30 characters")).max(12, "At most 12 payment methods")
+  ),
+});
+
 // ---------- blog ----------
 const blogCategoryShape = z.object({ name: name("Category name", 80), status: bool.default(true) });
 export const CreateBlogCategorySchema = blogCategoryShape;

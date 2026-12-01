@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
-import { navItems } from "./navLinks";
+import type { NavLink } from "@/lib/types";
 
 interface Props {
   id: string;
+  items: NavLink[];
   query: string;
   onQuery: (q: string) => void;
   onSubmit: (q: string) => void;
   onNavigate: () => void;
 }
 
-export function MobileMenu({ id, query, onQuery, onSubmit, onNavigate }: Props) {
+export function MobileMenu({ id, items, query, onQuery, onSubmit, onNavigate }: Props) {
   return (
     <div id={id} className="space-y-4 border-b border-ink-soft bg-ink px-4 py-5 text-white lg:hidden">
       <form
@@ -37,17 +38,17 @@ export function MobileMenu({ id, query, onQuery, onSubmit, onNavigate }: Props) 
         </button>
       </form>
       <nav aria-label="Shop by category" className="flex flex-col divide-y divide-ink-soft">
-        {navItems.map((item) => (
-          <div key={item.key}>
-            <Link href={item.href} onClick={onNavigate} className={`flex items-center justify-between py-3 text-sm ${item.sale ? "font-semibold text-danger" : "font-medium text-cream"}`}>
+        {items.map((item) => (
+          <div key={item.id}>
+            <Link href={item.url ?? "/"} onClick={onNavigate} className={`flex items-center justify-between py-3 text-sm ${item.highlight ? "font-semibold text-danger" : "font-medium text-cream"}`}>
               {item.label}
               <ChevronDown className="h-4 w-4 -rotate-90 text-cream/40" aria-hidden />
             </Link>
-            {item.children && (
+            {!!item.children?.length && (
               <ul className="mb-2 space-y-1 border-l border-gold/30 pl-4">
                 {item.children.map((c) => (
-                  <li key={c.slug}>
-                    <Link href={c.href} onClick={onNavigate} className="block py-1.5 text-sm text-cream/70 hover:text-gold-light">
+                  <li key={c.id}>
+                    <Link href={c.url ?? "/"} onClick={onNavigate} className="block py-1.5 text-sm text-cream/70 hover:text-gold-light">
                       {c.label}
                     </Link>
                   </li>
