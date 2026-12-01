@@ -51,6 +51,8 @@ const limiter = createLimiter;
 // Abuse-prone public endpoints
 app.use("/api/auth/login", limiter(15, 20, "Too many login attempts. Please try again later."));
 app.use("/api/auth/register", limiter(60, 20, "Too many sign-ups from this address. Please try again later."));
+app.use("/api/auth/forgot-password", limiter(60, 10, "Too many reset requests. Please try again later."));
+app.use("/api/auth/reset-password", limiter(15, 20, "Too many attempts. Please try again later."));
 app.use("/api/storefront/contact", limiter(60, 10, "Too many messages sent. Please try again later."));
 app.use("/api/storefront/newsletter-subscribe", limiter(60, 10, "Too many requests. Please try again later."));
 

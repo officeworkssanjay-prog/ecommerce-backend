@@ -37,6 +37,7 @@ export async function authenticate(
       id: string;
       email: string;
       role: RoleType;
+      v?: number; // missing in sessions issued before versions existed
     };
 
     const user = await prisma.user.findUnique({
@@ -47,6 +48,14 @@ export async function authenticate(
       return res.status(401).json({
         success: false,
         message: "User account inactive or not found",
+      });
+    }
+
+    // The password was changed or reset after this session was issued
+    if ((decoded.v ?? 0) !== user.tokenVersion) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session has ended. Please sign in again.",
       });
     }
 

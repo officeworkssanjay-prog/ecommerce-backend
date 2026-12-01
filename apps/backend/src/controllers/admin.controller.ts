@@ -1,9 +1,10 @@
 import { Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma, Prisma, OrderStatus, PaymentStatus, Role } from "@ecommerce/database";
+import type { ProductVariantInput } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { changeOrderStatus } from "../services/order-status";
-import { AppError, asyncHandler } from "../utils/errors";
+import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
 const MAX_ROWS = 500;
@@ -30,6 +31,8 @@ interface CrudOptions {
   parents?: { field: string; model: () => any; label: string }[];
   /** Cross-field rules / transformations. `existing` is set on update. */
   prepare?: (data: any, existing?: any) => any | Promise<any>;
+  /** Writes the row and its child rows (default: a plain create / update). `id` is set on update. */
+  save?: (data: any, id?: string) => Promise<unknown>;
 }
 
 function crud(opts: CrudOptions) {
@@ -55,7 +58,7 @@ function crud(opts: CrudOptions) {
         data.slug = await uniqueSlug(data[opts.slugFrom], async (s) => Boolean(await opts.model().findUnique({ where: { slug: s }, select: { id: true } })));
       }
       if (opts.prepare) data = await opts.prepare(data);
-      const created = await opts.model().create({ data });
+      const created = await (opts.save ? opts.save(data) : opts.model().create({ data }));
       return reply(res, `${opts.label} created`, created, 201);
     }),
 
@@ -66,7 +69,7 @@ function crud(opts: CrudOptions) {
       let data = { ...req.body }; // slugs stay stable on rename so existing links keep working
       await checkParents(data);
       if (opts.prepare) data = await opts.prepare(data, existing);
-      const updated = await opts.model().update({ where: { id }, data });
+      const updated = await (opts.save ? opts.save(data, id) : opts.model().update({ where: { id }, data }));
       return reply(res, `${opts.label} updated`, updated);
     }),
 
@@ -74,7 +77,7 @@ function crud(opts: CrudOptions) {
       try {
         await opts.model().delete({ where: { id: req.params.id } });
       } catch (err) {
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") {
+        if (isForeignKeyError(err)) {
           throw AppError.conflict(`${opts.label} is in use and cannot be deleted. Disable it instead.`);
         }
         throw err;
@@ -213,12 +216,103 @@ async function prepareProduct(data: any, existing?: any) {
   return data;
 }
 
+/** Photos and options have no position column: they are listed oldest first, so new rows get increasing timestamps. */
+const productRows = {
+  imageGallery: { select: { id: true, image: true }, orderBy: { createdAt: "asc" } },
+  variants: { include: { items: { orderBy: [{ createdAt: "asc" }, { name: "asc" }] } }, orderBy: [{ createdAt: "asc" }, { name: "asc" }] },
+} satisfies Prisma.ProductInclude;
+
+const increasingTimes = () => {
+  let next = Date.now();
+  return () => new Date(next++);
+};
+
+/** Replaces the extra photos, unless nothing changed. */
+async function saveGallery(tx: Prisma.TransactionClient, productId: string, gallery: string[]) {
+  const images = [...new Set(gallery)];
+  const current = await tx.productImageGallery.findMany({ where: { productId }, ...productRows.imageGallery });
+  if (current.length === images.length && current.every((row, i) => row.image === images[i])) return;
+
+  const createdAt = increasingTimes();
+  await tx.productImageGallery.deleteMany({ where: { productId } });
+  await tx.productImageGallery.createMany({ data: images.map((image) => ({ productId, image, createdAt: createdAt() })) });
+}
+
+/** Every group gets exactly one default, and it must be a value shoppers can see (when there is one). */
+function withDefault<T extends { isDefault: boolean; visible: boolean }>(items: T[]): T[] {
+  const pick = items.find((i) => i.isDefault && i.visible) ?? items.find((i) => i.visible) ?? items.find((i) => i.isDefault) ?? items[0];
+  return items.map((i) => ({ ...i, isDefault: i === pick }));
+}
+
+/** Takes the row with this id off the list, so one id cannot be used twice. */
+function claimRow<T>(rows: Map<string, T>, id: string | undefined, field: string): T | undefined {
+  if (!id) return undefined;
+  const row = rows.get(id);
+  if (!row) throw fieldError(field, "This option is no longer part of the product. Reload the page and try again");
+  rows.delete(id);
+  return row;
+}
+
+/**
+ * Makes the option groups match the submitted list. Rows sent with an id keep it (carts refer to value ids)
+ * and their status; rows left out are deleted.
+ */
+async function saveVariants(tx: Prisma.TransactionClient, productId: string, variants: ProductVariantInput[]) {
+  const current = await tx.productVariant.findMany({ where: { productId }, include: { items: true } });
+  const groupsLeft = new Map(current.map((g) => [g.id, g]));
+
+  const groups = variants.map(({ id, name, items }, g) => {
+    const group = claimRow(groupsLeft, id, `variants.${g}.id`);
+    const itemsLeft = new Map((group?.items ?? []).map((i) => [i.id, i]));
+    const rows = items.map((item, i) => {
+      const row = claimRow(itemsLeft, item.id, `variants.${g}.items.${i}.id`);
+      return { row, name: item.name, price: item.price, isDefault: item.isDefault, visible: row?.status ?? true };
+    });
+    return { group, name, items: withDefault(rows), removed: [...itemsLeft.keys()] };
+  });
+
+  const createdAt = increasingTimes();
+  await tx.productVariant.deleteMany({ where: { id: { in: [...groupsLeft.keys()] } } });
+  for (const { group, name, items, removed } of groups) {
+    const groupId = group?.id ?? (await tx.productVariant.create({ data: { productId, name, createdAt: createdAt() } })).id;
+    if (group && group.name !== name) await tx.productVariant.update({ where: { id: groupId }, data: { name } });
+    if (removed.length) await tx.productVariantItem.deleteMany({ where: { id: { in: removed } } });
+
+    for (const { row, name, price, isDefault } of items) {
+      if (!row || (row.name === name && Number(row.price) === price && row.isDefault === isDefault)) continue;
+      await tx.productVariantItem.update({ where: { id: row.id }, data: { name, price, isDefault } });
+    }
+    const added = items.filter((i) => !i.row);
+    if (added.length) {
+      await tx.productVariantItem.createMany({
+        data: added.map(({ name, price, isDefault }) => ({ productVariantId: groupId, name, price, isDefault, createdAt: createdAt() })),
+      });
+    }
+  }
+}
+
+/** Writes the product with its photos and options together. `gallery` / `variants` left out = unchanged. */
+function saveProduct({ gallery, variants, ...data }: any, id?: string) {
+  return prisma.$transaction(
+    async (tx) => {
+      // Locked first, so two saves of one product cannot interleave.
+      if (id) await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${id} FOR UPDATE`;
+      const product = id ? await tx.product.update({ where: { id }, data }) : await tx.product.create({ data });
+      if (gallery) await saveGallery(tx, product.id, gallery);
+      if (variants) await saveVariants(tx, product.id, variants);
+      return tx.product.findUniqueOrThrow({ where: { id: product.id }, include: productRows });
+    },
+    { timeout: 20_000 }
+  );
+}
+
 const products = crud({
   label: "Product",
   model: () => prisma.product,
   slugFrom: "name",
-  list: { include: { category: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
+  list: { include: { category: { select: { name: true } }, ...productRows }, orderBy: { createdAt: "desc" } },
   prepare: prepareProduct,
+  save: saveProduct,
 });
 
 // ---------------------------------------------------------------------------
@@ -286,7 +380,7 @@ export class AdminController {
     const { role, status } = req.query as { role?: Role; status?: "true" | "false" };
     const users = await prisma.user.findMany({
       where: { ...(role && { role }), ...(status && { status: status === "true" }) },
-      select: { id: true, name: true, email: true, role: true, status: true, createdAt: true },
+      select: { id: true, name: true, email: true, phone: true, role: true, status: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: MAX_ROWS,
     });

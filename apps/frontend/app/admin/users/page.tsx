@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { UserPlus } from "lucide-react";
+import { useCallback, useState } from "react";
+import { KeyRound, UserPlus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { api, errorMessage, qs } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Role } from "@/lib/types";
@@ -13,12 +14,15 @@ import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader, StatusPill } from "@/components/admin/AdminKit";
 import type { Column } from "@/components/admin/AdminKit";
+import { ResetLinkModal } from "@/components/admin/users/ResetLinkModal";
+import type { ResetLink } from "@/components/admin/users/ResetLinkModal";
 import { UserFormModal } from "@/components/admin/users/UserFormModal";
 
 interface AdminUser {
   id: string;
   name: string;
   email: string;
+  phone?: string | null;
   role: Role;
   status: boolean;
   createdAt: string;
@@ -26,10 +30,14 @@ interface AdminUser {
 
 export default function AdminUsersPage() {
   const { confirm, toast } = useFeedback();
+  const { user: me } = useAuth();
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [link, setLink] = useState<ResetLink | null>(null);
+  const closeLink = useCallback(() => setLink(null), []);
 
   const { data, loading, message, reload } = useApi(async () => (await api.get<AdminUser[]>(`/admin/users${qs({ role, status })}`)).data, [role, status]);
 
@@ -56,6 +64,27 @@ export default function AdminUsersPage() {
     }
   };
 
+  const createLink = async (u: AdminUser) => {
+    const ok = await confirm({
+      title: "Create a password reset link?",
+      message: `Only continue after checking that ${u.name} (${u.email}) asked for it. Earlier unused links for this account stop working.`,
+      confirmLabel: "Create link",
+    });
+    if (!ok) return;
+    setLinkingId(u.id);
+    try {
+      const { data: created } = await api.post<{ token: string; expiresAt: string }>(`/admin/users/${u.id}/reset-link`);
+      setLink({ name: u.name, email: u.email, phone: u.phone, url: `${window.location.origin}/reset-password#token=${created.token}`, expiresAt: created.expiresAt });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setLinkingId(null);
+    }
+  };
+
+  // The API refuses links for deactivated accounts and for other admins.
+  const canLink = (u: AdminUser) => u.status && (u.role !== "ADMIN" || u.id === me?.id);
+
   const columns: Column<AdminUser>[] = [
     { key: "name", header: "Name", render: (u) => <span className="font-medium">{u.name}</span> },
     { key: "email", header: "Email" },
@@ -67,9 +96,16 @@ export default function AdminUsersPage() {
       header: "",
       className: "text-right",
       render: (u) => (
-        <Button size="sm" variant={u.status ? "ghost" : "outline"} loading={busyId === u.id} onClick={() => toggle(u)} aria-label={`${u.status ? "Deactivate" : "Activate"} ${u.name}`}>
-          {u.status ? "Deactivate" : "Activate"}
-        </Button>
+        <div className="flex justify-end gap-2">
+          {canLink(u) && (
+            <Button size="sm" variant="outline" className="whitespace-nowrap" icon={<KeyRound className="h-3.5 w-3.5" aria-hidden />} loading={linkingId === u.id} onClick={() => createLink(u)} aria-label={`Reset link for ${u.name}`}>
+              Reset link
+            </Button>
+          )}
+          <Button size="sm" variant={u.status ? "ghost" : "outline"} loading={busyId === u.id} onClick={() => toggle(u)} aria-label={`${u.status ? "Deactivate" : "Activate"} ${u.name}`}>
+            {u.status ? "Deactivate" : "Activate"}
+          </Button>
+        </div>
       ),
     },
   ];
@@ -105,6 +141,7 @@ export default function AdminUsersPage() {
         )}
       </div>
       <UserFormModal open={formOpen} onClose={() => setFormOpen(false)} onSaved={reload} />
+      {link && <ResetLinkModal link={link} onClose={closeLink} />}
     </div>
   );
 }

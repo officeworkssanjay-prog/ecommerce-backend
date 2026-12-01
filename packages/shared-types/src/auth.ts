@@ -53,6 +53,21 @@ export const RegisterSchema = z
   });
 export type RegisterInput = z.infer<typeof RegisterSchema>;
 
+export const ForgotPasswordSchema = z.object({ email: emailField });
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
+
+export const ResetPasswordSchema = z
+  .object({
+    token: z.string({ required_error: "Reset link is invalid" }).regex(/^[a-f0-9]{64}$/, "Reset link is invalid"),
+    password: strongPassword,
+    passwordConfirmation: z.string().optional(),
+  })
+  .refine((d) => d.passwordConfirmation === undefined || d.password === d.passwordConfirmation, {
+    message: "Passwords do not match",
+    path: ["passwordConfirmation"],
+  });
+export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
+
 export const ChangePasswordSchema = z
   .object({
     currentPassword: z.string({ required_error: "Current password is required" }).min(1, "Current password is required"),

@@ -32,28 +32,42 @@ const stateOf = (i: number, step: number) => (i < step ? "done" : i === step ? "
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const [payment, setPayment] = useState<PaymentChoice>("COD");
+  const [choice, setChoice] = useState<PaymentChoice | null>(null);
+  // Methods the store offers, as last reported by the pricing API; null until the first answer.
+  const [offered, setOffered] = useState<{ online: boolean; cod: boolean } | null>(null);
   const [giftWrap, setGiftWrap] = useState(false);
-  const { cart, pricing, loading, error, cartProblem, message, rules, setShippingRuleId, couponCode, shippingRuleId } = useCartPricing({ paymentMethod: payment, giftWrap });
-  // A second preview for the other payment method (with gift wrap on) gives the hints shown on the options.
-  const otherMethod: PaymentChoice = payment === "COD" ? "RAZORPAY" : "COD";
-  const other = usePricing(cart.toApiItems(), { couponCode, shippingRuleId, paymentMethod: otherMethod, giftWrap: true, enabled: cart.items.length > 0 });
-  const prefill = useMemo(() => ({ name: user?.name, email: user?.email }), [user?.name, user?.email]);
-  const { outcome, busy, error: checkoutError, place, retryPayment, cancelUnpaid } = useCheckout({ clearCart: cart.clearCart, prefill });
-
-  const addresses = useApi(async () => (await api.get<Address[]>("/user/addresses")).data, [], { enabled: !!user });
   const [step, setStep] = useState(0);
   const [chosenAddress, setChosenAddress] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!authLoading && !user && !outcome) router.replace("/login?next=/checkout");
-  }, [authLoading, user, router, outcome]);
+  const addresses = useApi(async () => (await api.get<Address[]>("/user/addresses")).data, [], { enabled: !!user });
 
   // The shopper's choice, else the default (or first) saved address.
   const list = addresses.data ?? [];
   const addressId = list.some((a) => a.id === chosenAddress) ? chosenAddress : ((list.find((a) => a.isDefault) ?? list[0])?.id ?? chosenAddress);
   const address = list.find((a) => a.id === addressId);
   const pincode = usePincode(address?.zipCode);
+  const codBlocked = pincode.status === "done" && pincode.result.configured && pincode.result.serviceable && !pincode.result.codAvailable;
+  const unserviceable = pincode.status === "done" && pincode.result.configured && !pincode.result.serviceable;
+
+  // The shopper's choice while it can be used, else the first method that can; null when there is none.
+  const usable = (m: PaymentChoice) => !!offered && (m === "COD" ? offered.cod && !codBlocked : offered.online);
+  const method = [choice, "COD" as const, "RAZORPAY" as const].find((m) => m !== null && usable(m)) ?? null;
+  // Until the store's methods are known, ask for the usual one; its amounts are only shown if it can be used.
+  const askFor = offered ? (method ?? undefined) : "COD";
+  const { cart, pricing, pricedMethod, current, loading, error, cartProblem, message, reload, rules, setShippingRuleId, couponCode, shippingRuleId } = useCartPricing({ paymentMethod: askFor, giftWrap });
+  if (pricing && (offered?.online !== pricing.onlinePaymentAvailable || offered?.cod !== pricing.codAvailable)) {
+    setOffered({ online: pricing.onlinePaymentAvailable, cod: pricing.codAvailable });
+  }
+  const outdated = !!pricing && pricedMethod !== askFor;
+
+  // A second preview for the other payment method (with gift wrap on) gives the hints shown on the options.
+  const otherMethod: PaymentChoice = method === "RAZORPAY" ? "COD" : "RAZORPAY";
+  const other = usePricing(cart.toApiItems(), { couponCode, shippingRuleId, paymentMethod: otherMethod, giftWrap: true, enabled: cart.items.length > 0 && method !== null });
+  const prefill = useMemo(() => ({ name: user?.name, email: user?.email }), [user?.name, user?.email]);
+  const { outcome, busy, error: checkoutError, place, retryPayment, cancelUnpaid } = useCheckout({ clearCart: cart.clearCart, prefill, onRejected: reload });
+
+  useEffect(() => {
+    if (!authLoading && !user && !outcome) router.replace("/login?next=/checkout");
+  }, [authLoading, user, router, outcome]);
 
   if (outcome) return <Outcomes outcome={outcome} busy={busy} error={checkoutError} onRetry={retryPayment} onCancel={cancelUnpaid} />;
   if (authLoading || !user) return <CheckoutSkeleton />;
@@ -65,12 +79,8 @@ export default function CheckoutPage() {
     );
   }
 
-  const onlineAvailable = !!pricing?.onlinePaymentAvailable;
-  const codBlocked = pincode.status === "done" && pincode.result.configured && pincode.result.serviceable && !pincode.result.codAvailable;
-  const unserviceable = pincode.status === "done" && pincode.result.configured && !pincode.result.serviceable;
-  const method: PaymentChoice = onlineAvailable ? payment : "COD";
-  const ready = !!pricing && !error && !!addressId && !unserviceable && !(codBlocked && method === "COD");
-  const forMethod = (m: PaymentChoice) => (method === m ? pricing : other.pricing);
+  const ready = !!pricing && current && !error && !!addressId && !unserviceable && method !== null;
+  const forMethod = (m: PaymentChoice) => [{ pricing, pricedMethod }, other].find((p) => p.pricedMethod === m)?.pricing;
   const hints = {
     prepaidDiscount: forMethod("RAZORPAY")?.prepaidDiscount ?? 0,
     codFee: forMethod("COD")?.codFee ?? 0,
@@ -78,7 +88,7 @@ export default function CheckoutPage() {
   };
 
   const onPlace = () => {
-    if (!pricing || !addressId) return;
+    if (!pricing || !addressId || !method) return;
     void place({
       items: cart.toApiItems(),
       addressId,
@@ -116,9 +126,26 @@ export default function CheckoutPage() {
     />,
     pricing ? <DeliveryStep key="d" rules={rules} pricing={pricing} onSelect={setShippingRuleId} onContinue={() => setStep(3)} /> : <OptionCardsSkeleton key="d" label="Calculating shipping…" />,
     <div key="p" className="space-y-3">
-      <PaymentStep online={onlineAvailable} value={method} onChange={setPayment} onPlace={onPlace} placing={busy} total={pricing?.finalPayable ?? 0} disabled={!ready} codBlocked={codBlocked} hints={hints} giftWrap={giftWrap} onGiftWrap={setGiftWrap} />
+      {offered ? (
+        <PaymentStep
+          online={offered.online}
+          cod={offered.cod}
+          value={method}
+          onChange={setChoice}
+          onPlace={onPlace}
+          placing={busy}
+          total={pricing && !outdated ? pricing.finalPayable : null}
+          disabled={!ready}
+          codBlocked={codBlocked}
+          hints={hints}
+          giftWrap={giftWrap}
+          onGiftWrap={setGiftWrap}
+        />
+      ) : (
+        !error && <OptionCardsSkeleton label="Loading payment methods…" />
+      )}
       {unserviceable && <p role="alert" className="text-xs text-danger">We do not deliver to {address?.zipCode}. Choose a different address.</p>}
-      {!ready && !unserviceable && <p className="text-xs text-ink/60">Choose a delivery address and make sure your cart has no problems to place the order.</p>}
+      {(error || !addressId) && !unserviceable && <p className="text-xs text-ink/60">Choose a delivery address and make sure your cart has no problems to place the order.</p>}
     </div>,
   ];
 
@@ -156,7 +183,7 @@ export default function CheckoutPage() {
           ))}
         </div>
         <div className="order-first lg:order-2 lg:col-span-4">
-          <CheckoutSummary pricing={pricing} loading={loading} />
+          <CheckoutSummary pricing={pricing} loading={loading || (!!pricing && !current)} outdated={outdated} />
         </div>
       </div>
     </div>

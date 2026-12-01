@@ -126,6 +126,7 @@ export interface PricingResult {
   couponError: string | null;
   shippingRule: { id: string; name: string; type: string; cost: number } | null;
   onlinePaymentAvailable: boolean;
+  codAvailable: boolean;
   prepaidDiscount: number;
   codFee: number;
   giftWrap: boolean;

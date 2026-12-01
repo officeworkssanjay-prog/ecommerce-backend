@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
 import { CreateProductAdminSchema, UpdateProductAdminSchema } from "@ecommerce/shared-types";
 import { api } from "@/lib/api";
 import { applyServerErrors } from "@/lib/forms";
@@ -15,9 +14,13 @@ import { Checkbox, FormError, Input, Select, Textarea } from "@/components/ui/Fi
 import { useFeedback } from "@/components/ui/Feedback";
 import { Modal } from "@/components/ui/Modal";
 import { ImageUpload } from "@/components/ImageUpload";
+import { GalleryField } from "./GalleryField";
+import { VariantsField } from "./VariantsField";
+import { changedOnly, galleryOf, hiddenOptionIds, variantsOf } from "./productForm";
+import type { ProductOutput, ProductValues } from "./productForm";
 
-type Values = z.input<typeof CreateProductAdminSchema>;
-type Output = z.output<typeof CreateProductAdminSchema>;
+type Values = ProductValues;
+type Output = ProductOutput;
 
 const PRODUCT_TYPES = ["NEW_ARRIVAL", "FEATURED_PRODUCT", "TOP_PRODUCT", "BEST_PRODUCT"] as const;
 
@@ -48,6 +51,8 @@ const blank = {
   seoTitle: "",
   seoDescription: "",
   status: true,
+  gallery: [],
+  variants: [],
 } as unknown as Values;
 
 const dateInput = (v?: string | null) => (v ? v.slice(0, 10) : "");
@@ -73,12 +78,18 @@ function fromProduct(p: Product): Values {
     seoTitle: p.seoTitle ?? "",
     seoDescription: p.seoDescription ?? "",
     status: p.status,
+    gallery: galleryOf(p),
+    variants: variantsOf(p),
   } as unknown as Values;
 }
 
 export function ProductFormModal({ open, product, options, onClose, onSaved }: { open: boolean; product: Product | null; options: CatalogueOptions; onClose: () => void; onSaved: () => void }) {
   const { toast } = useFeedback();
   const [formError, setFormError] = useState<string | null>(null);
+  // A photo still uploading would be lost, so saving waits for it.
+  const [thumbBusy, setThumbBusy] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const uploading = thumbBusy || galleryBusy;
 
   const {
     register,
@@ -104,15 +115,18 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
   const subs = options.subCategories.filter((s) => s.categoryId === categoryId);
   const children = options.childCategories.filter((c) => c.subCategoryId === subCategoryId);
 
-  const close = () => {
+  const hiddenIds = useMemo(() => hiddenOptionIds(product), [product]);
+
+  // Stable, because the dialog moves the focus to itself whenever its onClose changes.
+  const close = useCallback(() => {
     setFormError(null);
     onClose();
-  };
+  }, [onClose]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      if (product) await api.put(`/admin/products/${product.id}`, values);
+      if (product) await api.put(`/admin/products/${product.id}`, changedOnly(values, product));
       else await api.post("/admin/products", values);
       toast.success(product ? "Product updated" : "Product created");
       onSaved();
@@ -135,8 +149,8 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" form="product-form" loading={isSubmitting}>
-            {product ? "Save changes" : "Create product"}
+          <Button type="submit" form="product-form" loading={isSubmitting} disabled={uploading}>
+            {uploading ? "Uploading photo…" : product ? "Save changes" : "Create product"}
           </Button>
         </>
       }
@@ -208,7 +222,8 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
           </Select>
         </div>
 
-        <Controller control={control} name="thumbImage" render={({ field }) => <ImageUpload label="Thumbnail" value={field.value} onChange={(u) => field.onChange(u ?? "")} error={msg("thumbImage")} />} />
+        <Controller control={control} name="thumbImage" render={({ field }) => <ImageUpload label="Thumbnail" onBusyChange={setThumbBusy} value={field.value} onChange={(u) => field.onChange(u ?? "")} error={msg("thumbImage")} />} />
+        <Controller control={control} name="gallery" render={({ field }) => <GalleryField value={field.value ?? []} onChange={field.onChange} onBusyChange={setGalleryBusy} error={errors.gallery} />} />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Input label="Price" type="number" step="0.01" min="0" required {...register("price")} error={msg("price")} />
@@ -219,6 +234,8 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
           <Input label="Offer starts" type="date" {...register("offerStartDate")} error={msg("offerStartDate")} />
           <Input label="Offer ends" type="date" {...register("offerEndDate")} error={msg("offerEndDate")} />
         </div>
+
+        <VariantsField control={control} register={register} setValue={setValue} errors={errors} hiddenIds={hiddenIds} />
 
         <Textarea label="Short description" rows={2} {...register("shortDescription")} error={msg("shortDescription")} />
         <Textarea label="Long description" rows={5} {...register("longDescription")} error={msg("longDescription")} />

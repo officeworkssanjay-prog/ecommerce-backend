@@ -14,7 +14,7 @@ import { useFeedback } from "@/components/ui/Feedback";
 import { FormError, Select } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { ShipmentForm } from "./ShipmentForm";
-import { ORDER_TRANSITIONS } from "./transitions";
+import { awaitsOnlinePayment, nextStatuses, ORDER_TRANSITIONS } from "./transitions";
 
 const PRINTS: [PrintType, string][] = [
   ["both", "Label + bill"],
@@ -38,7 +38,8 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
   const [error, setError] = useState<string | null>(null);
 
   if (!order) return null;
-  const options = ORDER_TRANSITIONS[order.orderStatus] ?? [];
+  const options = nextStatuses(order);
+  const unpaidOnline = awaitsOnlinePayment(order) && (ORDER_TRANSITIONS[order.orderStatus] ?? []).length > 0;
   const canMarkPaid = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID" && order.orderStatus !== "CANCELED";
   const addr = order.orderAddress;
   const coupon = order.coupon;
@@ -180,6 +181,12 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
         <Section title="Update order">
           <div aria-live="polite" className="flex flex-col gap-3">
             <FormError message={error} />
+            {unpaidOnline && (
+              <p className="text-ink/70">
+                The online payment for this order has not been received, so it cannot be {options.length > 0 ? "processed or shipped. You can only cancel it" : "moved forward"}. The other steps become available
+                automatically once the customer pays.
+              </p>
+            )}
             {options.length > 0 ? (
               <div className="flex flex-wrap items-end gap-3">
                 <Select label="Move to" value={next} onChange={(e) => setNext(e.target.value as OrderStatus | "")} className="min-w-56">
@@ -194,7 +201,7 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
                   Update status
                 </Button>
               </div>
-            ) : (
+            ) : unpaidOnline ? null : (
               <p className="text-ink/60">This order is {humanize(order.orderStatus).toLowerCase()}; its status can no longer change.</p>
             )}
             {canMarkPaid && (

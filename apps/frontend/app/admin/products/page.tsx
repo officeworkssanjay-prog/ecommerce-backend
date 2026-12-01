@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { effectivePrice, formatMoney } from "@/lib/format";
@@ -31,6 +31,8 @@ export default function AdminProductsPage() {
     setEditing(p);
     setFormOpen(true);
   };
+
+  const closeForm = useCallback(() => setFormOpen(false), []);
 
   const refError = [categories, subCategories, childCategories, brands].find((r) => r.message && !r.data);
   const refLoading = [categories, subCategories, childCategories, brands].some((r) => r.loading && !r.data);
@@ -103,7 +105,7 @@ export default function AdminProductsPage() {
         open={formOpen}
         product={editing}
         options={{ categories: categories.data ?? [], subCategories: subCategories.data ?? [], childCategories: childCategories.data ?? [], brands: brands.data ?? [] }}
-        onClose={() => setFormOpen(false)}
+        onClose={closeForm}
         onSaved={products.reload}
       />
     </div>

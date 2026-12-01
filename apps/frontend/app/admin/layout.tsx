@@ -20,6 +20,7 @@ import {
   Menu,
   BellRing,
   MessageSquare,
+  MessagesSquare,
   Package,
   PanelBottom,
   PanelTop,
@@ -34,6 +35,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AdminShellSkeleton } from "@/components/admin/AdminSkeletons";
+import { UnreadBadge } from "@/components/admin/chat/UnreadBadge";
+import { useChatUnread } from "@/components/admin/chat/useChatUnread";
 import { cn } from "@/lib/cn";
 
 const NAV = [
@@ -43,6 +46,7 @@ const NAV = [
     items: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
       { href: "/admin/users", label: "Customers", icon: Users },
+      { href: "/admin/chat", label: "Customer chat", icon: MessagesSquare },
       { href: "/admin/reviews", label: "Reviews", icon: Star },
     ],
   },
@@ -85,6 +89,8 @@ const NAV = [
   },
 ];
 
+const PRINT_PATH = "/admin/orders/print";
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin, logout } = useAuth();
   const router = useRouter();
@@ -92,6 +98,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // The mobile menu is "open for" one path, so navigating anywhere closes it without an effect.
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === pathname;
+  const chatUnread = useChatUnread(isAdmin && pathname !== PRINT_PATH);
 
   // proxy.ts already blocks non-admins; this covers a session that expires while the page is open.
   useEffect(() => {
@@ -100,7 +107,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading || !isAdmin) return <AdminShellSkeleton />;
   // Labels and bills print on their own page, without the sidebar and top bar.
-  if (pathname === "/admin/orders/print") return <>{children}</>;
+  if (pathname === PRINT_PATH) return <>{children}</>;
 
   const nav = (
     <nav aria-label="Admin" className="flex flex-col gap-6">
@@ -114,6 +121,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <li key={href}>
                   <Link
                     href={href}
+                    onClick={() => setOpenFor(null)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-md border-l-2 px-3 py-2 text-sm transition-colors",
@@ -122,6 +130,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
                     {label}
+                    {href === "/admin/chat" && <UnreadBadge count={chatUnread} className="ml-auto" />}
                   </Link>
                 </li>
               );
@@ -170,8 +179,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-sand bg-white/90 px-4 backdrop-blur sm:px-8">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setOpenFor(pathname)} aria-expanded={open} aria-label="Open admin menu" className="rounded p-1.5 text-ink hover:bg-parchment lg:hidden">
+            <button type="button" onClick={() => setOpenFor(pathname)} aria-expanded={open} aria-label="Open admin menu" className="relative rounded p-1.5 text-ink hover:bg-parchment lg:hidden">
               <Menu className="h-5 w-5" />
+              {chatUnread > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gold-dark" />}
             </button>
             <span className="lg:hidden">
               <Boxes className="h-5 w-5 text-gold-dark" aria-hidden />

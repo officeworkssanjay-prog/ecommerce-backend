@@ -60,6 +60,7 @@ model User {
   githubId         String?         @unique
   facebookId       String?         @unique
   twitterId        String?         @unique
+  tokenVersion     Int             @default(0) // Raised when the password changes; older sessions stop working
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -70,9 +71,24 @@ model User {
   blogComments     BlogComment[]
   sentMessages     Chat[]          @relation("SentMessages")
   receivedMessages Chat[]          @relation("ReceivedMessages")
+  passwordResets   PasswordReset[]
 
   @@index([email])
   @@index([role])
+}
+
+/// One-time password reset links. Only a hash of the token is stored.
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model UserAddress {

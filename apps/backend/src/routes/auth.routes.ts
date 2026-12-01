@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { LoginSchema, RegisterSchema } from "@ecommerce/shared-types";
+import { ForgotPasswordSchema, LoginSchema, RegisterSchema, ResetPasswordSchema } from "@ecommerce/shared-types";
 import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate";
@@ -11,5 +11,7 @@ router.post("/register", validate({ body: RegisterSchema }), asyncHandler(AuthCo
 router.post("/login", validate({ body: LoginSchema }), asyncHandler(AuthController.login));
 router.get("/me", authenticate, asyncHandler(AuthController.me));
 router.post("/logout", asyncHandler(AuthController.logout));
+router.post("/forgot-password", validate({ body: ForgotPasswordSchema }), asyncHandler(AuthController.forgotPassword));
+router.post("/reset-password", validate({ body: ResetPasswordSchema }), asyncHandler(AuthController.resetPassword));
 
 export default router;

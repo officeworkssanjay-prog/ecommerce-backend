@@ -26,10 +26,12 @@ interface PlaceInput {
 interface Options {
   clearCart: () => void;
   prefill?: { name?: string; email?: string };
+  /** The server refused the order, e.g. a payment method was just switched off: what is shown may be outdated. */
+  onRejected?: () => void;
 }
 
 /** Order placement + Razorpay flow. An order is only shown as placed after the API says so. */
-export function useCheckout({ clearCart, prefill }: Options) {
+export function useCheckout({ clearCart, prefill, onRejected }: Options) {
   const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,11 +122,12 @@ export function useCheckout({ clearCart, prefill }: Options) {
         }
       } catch (err) {
         fail(err);
+        onRejected?.();
       } finally {
         setBusy(false);
       }
     },
-    [fail, finish, pay]
+    [fail, finish, onRejected, pay]
   );
 
   const cancelUnpaid = useCallback(

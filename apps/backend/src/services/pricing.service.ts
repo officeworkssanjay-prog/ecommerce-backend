@@ -10,6 +10,20 @@ export const toCents = (value: Prisma.Decimal | number | string | null | undefin
   Math.round(Number(value ?? 0) * 100);
 export const fromCents = (cents: number): number => cents / 100;
 
+interface OfferFields {
+  price: Prisma.Decimal;
+  offerPrice: Prisma.Decimal | null;
+  offerStartDate: Date | null;
+  offerEndDate: Date | null;
+}
+
+/** The price charged at `now`: the offer price while the offer runs, else the list price. */
+export function effectivePriceCents(p: OfferFields, now: Date): number {
+  const offerActive =
+    p.offerPrice !== null && (!p.offerStartDate || p.offerStartDate <= now) && (!p.offerEndDate || p.offerEndDate >= now);
+  return toCents(offerActive ? p.offerPrice : p.price);
+}
+
 export interface PricedLine {
   productId: string;
   productName: string;
@@ -72,11 +86,7 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
       throw AppError.badRequest("One or more items in your cart are no longer available");
     }
 
-    const offerActive =
-      product.offerPrice !== null &&
-      (!product.offerStartDate || product.offerStartDate <= now) &&
-      (!product.offerEndDate || product.offerEndDate >= now);
-    const unitPriceCents = toCents(offerActive ? product.offerPrice : product.price);
+    const unitPriceCents = effectivePriceCents(product, now);
 
     // Resolve the selected option per variant group; fall back to the default option.
     const chosen: PricedLine["variants"] = {};

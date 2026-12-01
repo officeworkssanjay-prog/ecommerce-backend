@@ -11,7 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { applyServerErrors } from "@/lib/forms";
 import { Button } from "@/components/ui/Button";
 import { FormError, Input } from "@/components/ui/Field";
-import { AuthShell, safeNext } from "./AuthShell";
+import { AuthNotice, AuthShell, safeNext } from "./AuthShell";
 
 export function LoginForm() {
   const router = useRouter();
@@ -51,12 +51,13 @@ export function LoginForm() {
       }
     >
       <form onSubmit={submit} noValidate className="space-y-4">
+        {params.get("reset") === "1" && !formError && <AuthNotice>Your password has been changed. Please sign in with your new password.</AuthNotice>}
         <FormError message={formError} />
         <Input label="Email address" type="email" autoComplete="email" placeholder="name@example.com" required error={errors.email?.message} {...register("email")} />
         <div className="space-y-1">
           <Input label="Password" type="password" autoComplete="current-password" required error={errors.password?.message} {...register("password")} />
           <div className="text-right">
-            <Link href="/contact" className="text-[11px] text-gold-dark hover:underline">
+            <Link href="/forgot-password" className="text-[11px] text-gold-dark hover:underline">
               Forgot password?
             </Link>
           </div>

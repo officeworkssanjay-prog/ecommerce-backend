@@ -5,6 +5,47 @@ import { ProductFilterInput } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
 import { checkPincode } from "../services/pincode.service";
+import { effectivePriceCents } from "../services/pricing.service";
+import { publicSubject } from "../services/password-reset.service";
+
+/** Options in the order the admin arranged them. */
+const OPTION_ORDER = [{ createdAt: "asc" as const }, { name: "asc" as const }];
+const VARIANTS = { orderBy: OPTION_ORDER, include: { items: { orderBy: OPTION_ORDER } } };
+
+/** The offer price applies right now. Same rule as effectivePriceCents, as a database filter. */
+const offerActive = (now: Date): Prisma.ProductWhereInput => ({
+  offerPrice: { not: null },
+  AND: [
+    { OR: [{ offerStartDate: null }, { offerStartDate: { lte: now } }] },
+    { OR: [{ offerEndDate: null }, { offerEndDate: { gte: now } }] },
+  ],
+});
+
+const offerInactive = (now: Date): Prisma.ProductWhereInput => ({
+  OR: [{ offerPrice: null }, { offerStartDate: { gt: now } }, { offerEndDate: { lt: now } }],
+});
+
+const listInclude = {
+  category: { select: { name: true, slug: true } },
+  brand: { select: { name: true, slug: true } },
+  variants: VARIANTS,
+} satisfies Prisma.ProductInclude;
+
+/** One page of matches ordered by the price charged now. Prisma can't order by that, so ids are sorted here. */
+async function findProductsByPrice(where: Prisma.ProductWhereInput, dir: 1 | -1, now: Date, page: number, limit: number) {
+  const rows = await prisma.product.findMany({
+    where,
+    select: { id: true, price: true, offerPrice: true, offerStartDate: true, offerEndDate: true, createdAt: true },
+  });
+  const ids = rows
+    .map((p) => ({ id: p.id, cents: effectivePriceCents(p, now), created: p.createdAt.getTime() }))
+    .sort((a, b) => dir * (a.cents - b.cents) || b.created - a.created || a.id.localeCompare(b.id))
+    .slice((page - 1) * limit, page * limit)
+    .map((p) => p.id);
+  const found = await prisma.product.findMany({ where: { id: { in: ids } }, include: listInclude });
+  const byId = new Map(found.map((p) => [p.id, p]));
+  return { total: rows.length, products: ids.flatMap((id) => byId.get(id) ?? []) };
+}
 
 export class StorefrontController {
   /**
@@ -38,7 +79,7 @@ export class StorefrontController {
                 include: {
                   product: {
                     include: {
-                      variants: { include: { items: true } },
+                      variants: VARIANTS,
                     },
                   },
                 },
@@ -51,18 +92,18 @@ export class StorefrontController {
           }),
           prisma.product.findMany({
             where: { status: true, productType: "NEW_ARRIVAL" },
-            include: { variants: { include: { items: true } } },
+            include: { variants: VARIANTS },
             take: 8,
             orderBy: { createdAt: "desc" },
           }),
           prisma.product.findMany({
             where: { status: true, productType: "FEATURED_PRODUCT" },
-            include: { variants: { include: { items: true } } },
+            include: { variants: VARIANTS },
             take: 8,
           }),
           prisma.product.findMany({
             where: { status: true, productType: "BEST_PRODUCT" },
-            include: { variants: { include: { items: true } }, category: { select: { name: true, slug: true } } },
+            include: { variants: VARIANTS, category: { select: { name: true, slug: true } } },
             take: 4,
             orderBy: { createdAt: "desc" },
           }),
@@ -93,8 +134,11 @@ export class StorefrontController {
       const query = req.query as unknown as ProductFilterInput; // validated by the route
       const { page, limit, sort, search, category, subCategory, childCategory, brand, minPrice, maxPrice, sale, size } = query;
 
+      const now = new Date();
+      const and: Prisma.ProductWhereInput[] = [];
       const where: Prisma.ProductWhereInput = {
         status: true,
+        AND: and,
       };
 
       if (search) {
@@ -115,46 +159,34 @@ export class StorefrontController {
       }
 
       if (minPrice !== undefined || maxPrice !== undefined) {
-        where.price = {};
-        if (minPrice !== undefined) where.price.gte = minPrice;
-        if (maxPrice !== undefined) where.price.lte = maxPrice;
+        // Filters on the price actually charged: the offer price while the offer runs, else the list price
+        const range = { gte: minPrice, lte: maxPrice };
+        and.push({
+          OR: [{ AND: [offerActive(now), { offerPrice: range }] }, { AND: [offerInactive(now), { price: range }] }],
+        });
       }
 
       // "Sale": a valid offer price right now
-      if (sale) {
-        const now = new Date();
-        where.offerPrice = { not: null };
-        where.AND = [
-          { OR: [{ offerStartDate: null }, { offerStartDate: { lte: now } }] },
-          { OR: [{ offerEndDate: null }, { offerEndDate: { gte: now } }] },
-        ];
-      }
+      if (sale) and.push(offerActive(now));
 
       // e.g. bangle size "2.4": products offering that option in any variant group
       if (size) {
         where.variants = { some: { status: true, items: { some: { status: true, name: size } } } };
       }
 
-      let orderBy: Prisma.ProductOrderByWithRelationInput[] = [{ createdAt: "desc" }];
-      if (sort === "price_low") orderBy = [{ price: "asc" }];
-      if (sort === "price_high") orderBy = [{ price: "desc" }];
+      const byPrice = sort === "price_low" || sort === "price_high";
+      let orderBy: Prisma.ProductOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "asc" }];
       // "recommended" / "popular" = most ordered first, newest as the tie-breaker
-      if (sort === "recommended" || sort === "popular") orderBy = [{ orderProducts: { _count: "desc" } }, { createdAt: "desc" }];
+      if (sort === "recommended" || sort === "popular") orderBy = [{ orderProducts: { _count: "desc" } }, { createdAt: "desc" }, { id: "asc" }];
 
-      const [total, products] = await Promise.all([
-        prisma.product.count({ where }),
-        prisma.product.findMany({
-          where,
-          skip: (page - 1) * limit,
-          take: limit,
-          orderBy,
-          include: {
-            category: { select: { name: true, slug: true } },
-            brand: { select: { name: true, slug: true } },
-            variants: { include: { items: true } },
-          },
-        }),
-      ]);
+      const findPage = async () => {
+        const [total, products] = await Promise.all([
+          prisma.product.count({ where }),
+          prisma.product.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy, include: listInclude }),
+        ]);
+        return { total, products };
+      };
+      const { total, products } = byPrice ? await findProductsByPrice(where, sort === "price_low" ? 1 : -1, now, page, limit) : await findPage();
 
       return res.json({
         success: true,
@@ -188,11 +220,12 @@ export class StorefrontController {
           brand: true,
           variants: {
             where: { status: true },
+            orderBy: OPTION_ORDER,
             include: {
-              items: { where: { status: true } },
+              items: { where: { status: true }, orderBy: OPTION_ORDER },
             },
           },
-          imageGallery: true,
+          imageGallery: { orderBy: { createdAt: "asc" } },
           reviews: {
             where: { status: true },
             include: { user: { select: { name: true, avatar: true } } },
@@ -225,7 +258,7 @@ export class StorefrontController {
                 include: {
                   category: { select: { name: true, slug: true } },
                   brand: { select: { name: true, slug: true } },
-                  variants: { include: { items: true } },
+                  variants: VARIANTS,
                 },
               },
             },
@@ -416,7 +449,7 @@ export class StorefrontController {
   static async handleContactInquiry(req: Request, res: Response) {
     const { name, email, subject, message } = req.body as { name: string; email: string; subject?: string; message: string };
     // Stored for the admin inbox (Admin → Messages). Input is validated by the route.
-    await prisma.contactMessage.create({ data: { name, email, subject: subject || null, message } });
+    await prisma.contactMessage.create({ data: { name, email, subject: publicSubject(subject), message } });
     return res.json({
       success: true,
       message: "Thank you! Your message has been received and our team will get back to you shortly.",

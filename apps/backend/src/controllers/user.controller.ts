@@ -9,6 +9,7 @@ import {
   UpdateProfileInput,
 } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
+import { issueSession } from "./auth.controller";
 
 const MAX_ADDRESSES = 10;
 
@@ -57,11 +58,21 @@ export class UserController {
       throw AppError.badRequest("Current password does not match", { currentPassword: ["Current password does not match"] });
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: await bcrypt.hash(newPassword, 10) },
+    const password = await bcrypt.hash(newPassword, 10);
+    const updated = await prisma.$transaction(async (tx) => {
+      // Guarded: a password reset finishing meanwhile must not be overwritten.
+      const changed = await tx.user.updateMany({
+        where: { id: user.id, tokenVersion: user.tokenVersion },
+        data: { password, tokenVersion: { increment: 1 } },
+      });
+      if (changed.count !== 1) throw AppError.conflict("Your password was just changed elsewhere. Please sign in again.");
+      await tx.passwordReset.deleteMany({ where: { userId: user.id, usedAt: null } });
+      return tx.user.findUniqueOrThrow({ where: { id: user.id } });
     });
-    return res.json({ success: true, message: "Password updated successfully" });
+
+    // Every other device is signed out; this one gets a fresh session.
+    const token = issueSession(res, updated);
+    return res.json({ success: true, message: "Password updated successfully", token });
   }
 
   // ---------- Addresses (every query is scoped to the signed-in user) ----------

@@ -7,7 +7,14 @@ import { formatPrice } from "@/lib/format";
 import { Skeleton } from "@/components/ui/States";
 import { PriceRows } from "@/components/cart/PriceRows";
 
-function Body({ pricing, loading }: { pricing: PricingResult | null; loading: boolean }) {
+interface Props {
+  pricing: PricingResult | null;
+  loading: boolean;
+  /** The amounts belong to another payment method; hide them until the new ones arrive. */
+  outdated?: boolean;
+}
+
+function Body({ pricing, loading, outdated }: Props) {
   return (
     <div className="space-y-4">
       {pricing ? (
@@ -32,7 +39,7 @@ function Body({ pricing, loading }: { pricing: PricingResult | null; loading: bo
         <Skeleton className="h-12 w-full" />
       )}
       <div className="border-t border-sand pt-4">
-        <PriceRows pricing={pricing} loading={loading} />
+        <PriceRows pricing={outdated ? null : pricing} loading={loading} />
       </div>
       {pricing?.couponError && <p className="text-xs text-danger">Coupon not applied: {pricing.couponError}</p>}
       <p className="flex items-center justify-center gap-1.5 text-xs text-ink/60">
@@ -43,7 +50,7 @@ function Body({ pricing, loading }: { pricing: PricingResult | null; loading: bo
 }
 
 /** Order summary shown on every step: a collapsible bar on mobile, a card on desktop. */
-export function CheckoutSummary({ pricing, loading }: { pricing: PricingResult | null; loading: boolean }) {
+export function CheckoutSummary({ pricing, loading, outdated }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -53,15 +60,15 @@ export function CheckoutSummary({ pricing, loading }: { pricing: PricingResult |
             {open ? "Hide" : "Show"} order summary
             <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
           </span>
-          <span className="font-serif text-lg">{pricing ? formatPrice(pricing.finalPayable) : "…"}</span>
+          <span className="font-serif text-lg">{pricing && !outdated ? formatPrice(pricing.finalPayable) : "…"}</span>
         </button>
         <div id="mobile-summary" hidden={!open} className="px-4 pb-4">
-          <Body pricing={pricing} loading={loading} />
+          <Body pricing={pricing} loading={loading} outdated={outdated} />
         </div>
       </div>
       <aside aria-label="Order summary" className="hidden space-y-4 rounded-md bg-parchment p-6 lg:sticky lg:top-24 lg:block">
         <h2 className="font-serif text-xl text-ink">Order summary</h2>
-        <Body pricing={pricing} loading={loading} />
+        <Body pricing={pricing} loading={loading} outdated={outdated} />
       </aside>
     </>
   );

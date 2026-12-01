@@ -46,9 +46,11 @@ import {
   UpdateUserStatusSchema,
 } from "@ecommerce/shared-types";
 import { AdminController as C } from "../controllers/admin.controller";
+import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
 import { validate } from "../middlewares/validate";
+import { asyncHandler } from "../utils/errors";
 
 const router = Router();
 
@@ -77,6 +79,7 @@ router.get("/dashboard", C.getDashboard);
 router.get("/users", validate({ query: AdminUsersQuerySchema }), C.getUsers);
 router.post("/users", validate({ body: CreateUserSchema }), C.createUser);
 router.put("/users/:id/status", validate({ ...id, body: UpdateUserStatusSchema }), C.updateUserStatus);
+router.post("/users/:id/reset-link", validate(id), asyncHandler(AuthController.createResetLink));
 
 // 3. Hero Sliders
 resource("/sliders", { list: C.getSliders, create: C.createSlider, update: C.updateSlider, remove: C.deleteSlider }, CreateSliderSchema, UpdateSliderSchema);
