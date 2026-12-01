@@ -89,13 +89,24 @@ const sliderShape = z.object({
   subtitle: optionalText(200),
   startingPrice: z.preprocess((v) => (v === "" ? null : v), money("Starting price").nullish()),
   btnUrl: link.nullish(),
+  btnText: optionalText(30),
+  secondBtnText: optionalText(30),
+  secondBtnUrl: link.nullish(),
   serial: z.coerce.number().int().min(0).max(1000).default(1),
   status: bool.default(true),
 });
 export const CreateSliderSchema = sliderShape;
 export const UpdateSliderSchema = atLeastOne(sliderShape);
 
-const categoryShape = z.object({ name: name("Category name", 80), icon: optionalText(40), status: bool.default(true) });
+const categoryShape = z.object({
+  name: name("Category name", 80),
+  icon: optionalImage,
+  eyebrow: optionalText(60),
+  heading: optionalText(100),
+  tagline: optionalText(200),
+  banner: optionalImage,
+  status: bool.default(true),
+});
 export const CreateCategorySchema = categoryShape;
 export const UpdateCategorySchema = atLeastOne(categoryShape);
 

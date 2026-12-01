@@ -55,6 +55,18 @@ const slides = [
   { banner: `${IMG}/curated-large.png`, type: "New Arrivals", title: "Curated for You", subtitle: "Fresh designs added every week.", btnUrl: "/products?sort=newest", serial: 5 },
 ];
 
+/** Banner texts of the category pages (edited under Admin → Categories). */
+const categoryTexts: Record<string, { eyebrow: string; heading: string; tagline: string }> = {
+  bangles: { eyebrow: "BANGLES", heading: "Bangles & Kadas", tagline: "From everyday stacks to festive kadas." },
+  necklaces: { eyebrow: "THE NECKLACE EDIT", heading: "Necklaces & Sets", tagline: "Chokers, harams and everyday chains for every neckline." },
+  earrings: { eyebrow: "EFFORTLESSLY YOU", heading: "Earrings", tagline: "Jhumkas, studs and chandbalis, light enough to wear all day." },
+  rings: { eyebrow: "LITTLE DETAILS, LASTING IMPRESSIONS", heading: "Rings", tagline: "Cocktail statements and everyday stackables." },
+  anklets: { eyebrow: "THE FINISHING TOUCH", heading: "Anklets & More", tagline: "Anklets, toe rings and finishing touches." },
+  mangalsutras: { eyebrow: "MANGALSUTRAS", heading: "Mangalsutras", tagline: "Traditional and modern designs." },
+  bracelets: { eyebrow: "BRACELETS", heading: "Bracelets", tagline: "Chains, cuffs and charms." },
+  "bridal-sets": { eyebrow: "THE BRIDAL EDIT", heading: "Every Ritual, Beautifully Adorned", tagline: "For the moments you’ll carry forever. Discover jewellery for every chapter of your wedding." },
+};
+
 async function main() {
   console.log("🌱 Starting Sawariya Jewels database seed...");
 
@@ -129,7 +141,7 @@ async function main() {
     const cat = await prisma.category.upsert({
       where: { slug: c.slug },
       update: { name: c.name, icon: c.icon, status: true },
-      create: { slug: c.slug, name: c.name, icon: c.icon, status: true },
+      create: { slug: c.slug, name: c.name, icon: c.icon, status: true, ...categoryTexts[c.slug] },
     });
     catId.set(c.slug, cat.id);
     for (const [slug, name] of c.subs) {

@@ -9,12 +9,14 @@ import type { z } from "zod";
 import { ApiError, api } from "@/lib/api";
 import { applyServerErrors } from "@/lib/forms";
 import { Button } from "@/components/ui/Button";
+import { useStore } from "@/context/StoreContext";
 
 type NewsletterInput = z.input<typeof NewsletterSchema>;
 type Status = { kind: "success" | "info" | "error"; message: string } | null;
 
 /** Footer newsletter signup (double opt-in is handled by the server). */
 export function NewsletterForm() {
+  const { newsletter } = useStore().content;
   const [status, setStatus] = useState<Status>(null);
   const {
     register,
@@ -54,7 +56,7 @@ export function NewsletterForm() {
             id="newsletter-email"
             type="email"
             autoComplete="email"
-            placeholder="Enter your email address"
+            placeholder={newsletter.placeholder}
             disabled={isSubmitting}
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? "newsletter-email-error" : undefined}
@@ -63,7 +65,7 @@ export function NewsletterForm() {
           />
         </div>
         <Button type="submit" loading={isSubmitting} className="h-auto whitespace-nowrap rounded-md px-6 py-3 text-xs sm:text-sm">
-          {isSubmitting ? "Subscribing…" : "Subscribe"}
+          {isSubmitting ? "Please wait…" : newsletter.button}
         </Button>
       </form>
       <div aria-live="polite" className="mt-2 min-h-4">

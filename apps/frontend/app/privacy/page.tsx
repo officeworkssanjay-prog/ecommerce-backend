@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { pageSeo } from "@/lib/seo";
 import { PolicyPage, Pending } from "@/components/policy/PolicyPage";
 import { RichText } from "@/components/policy/RichText";
 import { getStoreInfo } from "@/lib/storeContent";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "Privacy information for Sawariya Jewels customers." };
+export const generateMetadata = () => pageSeo("privacy");
 
 export default async function PrivacyPage() {
   const text = (await getStoreInfo()).content.policies.privacy;

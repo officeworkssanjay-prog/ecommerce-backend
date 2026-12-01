@@ -35,6 +35,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useStore } from "@/context/StoreContext";
 import { AdminShellSkeleton } from "@/components/admin/AdminSkeletons";
 import { UnreadBadge } from "@/components/admin/chat/UnreadBadge";
 import { useChatUnread } from "@/components/admin/chat/useChatUnread";
@@ -95,6 +96,7 @@ const PRINT_PATH = "/admin/orders/print";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin, logout } = useAuth();
+  const { adminName } = useStore().content.brand;
   const router = useRouter();
   const pathname = usePathname();
   // The mobile menu is "open for" one path, so navigating anywhere closes it without an effect.
@@ -144,8 +146,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   const brand = (
-    <span className="flex items-center gap-2 font-serif text-lg text-gold-light">
-      <Gem className="h-5 w-5" aria-hidden /> Sawariya Admin
+    <span className="flex min-w-0 items-center gap-2 font-serif text-lg text-gold-light">
+      <Gem className="h-5 w-5 shrink-0" aria-hidden /> <span className="truncate">{adminName}</span>
     </span>
   );
 

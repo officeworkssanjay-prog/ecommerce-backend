@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { Heart, Menu, MessageSquare, Search, ShoppingBag, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { useStore } from "@/context/StoreContext";
 import { cn } from "@/lib/cn";
 import type { NavLink } from "@/lib/types";
 import ChatDrawer from "./ChatDrawer";
@@ -22,6 +23,8 @@ export function Navbar({ items }: { items: NavLink[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isAdmin } = useAuth();
+  const { siteName, content } = useStore();
+  const { brand } = content;
   const { totalItems, openCart } = useCart();
   const categories = useCategories();
   const wishlistCount = useWishlistCount();
@@ -60,9 +63,17 @@ export function Navbar({ items }: { items: NavLink[] }) {
       <div className="border-b border-ink-soft bg-ink text-white shadow-md">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
           <div className="flex h-[76px] items-center justify-between">
-            <Link href="/" className="flex shrink-0 items-center rounded-lg bg-white px-3 py-1.5 shadow-sm transition-opacity hover:opacity-95">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/figma/logo.png" alt="Sawariya Jewels, home" className="h-8 w-auto object-contain sm:h-9" />
+            <Link
+              href="/"
+              aria-label={`${siteName}, home`}
+              className={cn("flex min-w-0 shrink-0 items-center transition-opacity hover:opacity-95", brand.logo && brand.logoBox && "rounded-lg bg-white px-3 py-1.5 shadow-sm")}
+            >
+              {brand.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={brand.logo} alt="" className="h-8 w-auto max-w-[160px] object-contain sm:h-9 sm:max-w-[220px]" />
+              ) : (
+                <span className="max-w-[160px] truncate font-serif text-lg font-bold text-gold-light sm:max-w-[220px] sm:text-xl">{siteName}</span>
+              )}
             </Link>
 
             <Suspense fallback={<CategoryNav items={items} activeId={null} />}>

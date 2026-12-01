@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2 } from "lucide-react";
 import { ContactSchema } from "@ecommerce/shared-types";
 import type { z } from "zod";
+import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 import { applyServerErrors } from "@/lib/forms";
 import { Button } from "@/components/ui/Button";
@@ -14,15 +15,8 @@ import { useFeedback } from "@/components/ui/Feedback";
 
 type ContactInput = z.input<typeof ContactSchema>;
 
-const SUBJECTS = [
-  "Bespoke Bridal Jewellery Consultation",
-  "Solitaire Diamond Engagement Ring Customization",
-  "Antique 22K Gold Temple Heirloom Commission",
-  "Private Video Showcase Booking",
-  "Order Verification & Delivery Status",
-];
-
 export function ContactForm() {
+  const subjects = useStore().content.contact.items.map((s) => s.text);
   const { toast } = useFeedback();
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -32,7 +26,7 @@ export function ContactForm() {
     setError,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<ContactInput>({ resolver: zodResolver(ContactSchema), defaultValues: { name: "", email: "", subject: SUBJECTS[0], message: "" } });
+  } = useForm<ContactInput>({ resolver: zodResolver(ContactSchema), defaultValues: { name: "", email: "", subject: subjects[0] ?? "", message: "" } });
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -54,11 +48,13 @@ export function ContactForm() {
         <Input label="Your full name" required autoComplete="name" error={errors.name?.message} {...register("name")} />
         <Input label="Email address" type="email" required autoComplete="email" placeholder="name@example.com" error={errors.email?.message} {...register("email")} />
       </div>
-      <Select label="Subject" error={errors.subject?.message} {...register("subject")}>
-        {SUBJECTS.map((s) => (
-          <option key={s}>{s}</option>
-        ))}
-      </Select>
+      {subjects.length > 0 && (
+        <Select label="Subject" error={errors.subject?.message} {...register("subject")}>
+          {subjects.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </Select>
+      )}
       <Textarea label="Message" required rows={5} placeholder="Tell us about your requirements: metal purity, stones, occasion or date…" error={errors.message?.message} {...register("message")} />
       <FormError message={formError} />
       <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>

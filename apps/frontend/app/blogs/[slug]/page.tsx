@@ -3,6 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatDate } from "@/lib/format";
@@ -13,6 +14,7 @@ import { ArticleSkeleton } from "@/components/ui/Skeletons";
 import { CommentSection } from "@/components/blog/CommentSection";
 
 export default function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { siteName } = useStore();
   const { slug } = use(params);
   const { data: blog, loading, error, message, reload } = useApi(async () => (await api.get<Blog>(`/storefront/blogs/${encodeURIComponent(slug)}`)).data, [slug]);
 
@@ -48,7 +50,7 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
             <time dateTime={blog.createdAt}>{formatDate(blog.createdAt)}</time>
           </span>
           <span aria-hidden>•</span>
-          <span>By the Sawariya Jewels team</span>
+          <span>By the {siteName} team</span>
         </p>
       </header>
 

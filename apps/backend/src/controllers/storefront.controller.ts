@@ -527,7 +527,7 @@ export class StorefrontController {
   static async getContent(_req: Request, res: Response) {
     const [row, general, rules, footer] = await Promise.all([
       prisma.storeContent.findUnique({ where: { id: "main" } }),
-      prisma.generalSetting.findFirst({ select: { contactEmail: true, contactPhone: true, mapUrl: true } }),
+      prisma.generalSetting.findFirst({ select: { siteName: true, contactEmail: true, contactPhone: true, mapUrl: true } }),
       prisma.shippingRule.findMany({ where: { status: true }, orderBy: { cost: "asc" }, select: { name: true, type: true, minCost: true, cost: true } }),
       prisma.footerSetting.findUnique({ where: { id: "main" }, select: { instagramUrl: true } }),
     ]);
@@ -535,6 +535,7 @@ export class StorefrontController {
     return res.json({
       success: true,
       data: {
+        siteName: general?.siteName || "Store",
         content: mergeStoreContent(row?.data),
         contact: { email: general?.contactEmail ?? null, phone: general?.contactPhone ?? null, mapUrl: general?.mapUrl ?? null, instagramUrl: footer?.instagramUrl ?? null },
         shipping: { rules, freeFrom: free.length ? Math.min(...free) : null },

@@ -79,13 +79,13 @@ function LovedCard({ product, wishlisted, busy, onToggle }: { product: Product; 
   );
 }
 
-export function MostLoved({ products }: { products: Product[] }) {
+export function MostLoved({ products, eyebrow, heading }: { products: Product[]; eyebrow: string; heading: string }) {
   const wishlist = useWishlist();
   if (products.length === 0) return null;
   return (
     <section className="bg-cream py-16 sm:py-20">
       <div className={sectionWidth}>
-        <SectionHeading eyebrow="BESTSELLERS" title="Most loved" linkHref="/products?sort=popular" linkLabel="View all" />
+        <SectionHeading eyebrow={eyebrow} title={heading} linkHref="/products?sort=popular" linkLabel="View all" />
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {products.slice(0, 4).map((p) => (
             <LovedCard key={p.id} product={p} wishlisted={wishlist.has(p.id)} busy={wishlist.busyId === p.id} onToggle={wishlist.toggle} />

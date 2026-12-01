@@ -28,7 +28,7 @@ export function SubCategoryChips({ subCategories, selected, image, onSelect }: P
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt="" className="h-6 w-6 rounded-full bg-parchment object-cover" />
+                {image && <img src={image} alt="" className="h-6 w-6 rounded-full bg-parchment object-cover" />}
                 {item.name}
               </button>
             </li>

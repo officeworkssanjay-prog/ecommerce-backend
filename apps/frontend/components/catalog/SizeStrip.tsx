@@ -1,27 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { useStore } from "@/context/StoreContext";
 import { cn } from "@/lib/cn";
 import { SizeGuideModal } from "./SizeGuideModal";
-
-export const BANGLE_SIZES = ["2.2", "2.4", "2.6", "2.8"];
 
 interface Props {
   selected: string;
   onSelect: (size: string) => void;
 }
 
-/** Cream strip shown on the Bangles category only. Clicking the active size clears it. */
+/** Cream strip shown on the category chosen for the size guide. Clicking the active size clears it. */
 export function SizeStrip({ selected, onSelect }: Props) {
   const [guide, setGuide] = useState(false);
+  const { sizes } = useStore().content;
   return (
     <div className="bg-cream">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
         <p id="size-strip-label" className="text-sm font-semibold text-ink">
-          Not sure of your size?
+          {sizes.heading || "Size"}
         </p>
         <div role="group" aria-labelledby="size-strip-label" className="flex flex-wrap gap-2">
-          {BANGLE_SIZES.map((s) => (
+          {sizes.items.map(({ size: s }) => (
             <button
               key={s}
               type="button"

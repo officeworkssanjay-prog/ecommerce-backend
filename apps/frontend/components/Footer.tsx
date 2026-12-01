@@ -1,6 +1,9 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { NewsletterForm } from "@/components/NewsletterForm";
+import { useStore } from "@/context/StoreContext";
 import type { Navigation } from "@/lib/types";
 
 const socialClass = "flex h-9 w-9 items-center justify-center rounded-full border border-gold text-gold transition-colors hover:bg-gold hover:text-ink-deep";
@@ -45,6 +48,7 @@ export function Footer({ columns, settings }: Navigation["footer"]) {
     return href ? [{ ...s, href }] : [];
   });
   const payments = settings?.paymentMethods ?? [];
+  const { siteName, content } = useStore();
 
   return (
     <footer className="w-full font-sans">
@@ -63,8 +67,8 @@ export function Footer({ columns, settings }: Navigation["footer"]) {
           <div className="grid grid-cols-2 gap-10 lg:grid-cols-[1.6fr_repeat(var(--footer-cols),1fr)]" style={{ "--footer-cols": Math.max(1, columns.length) } as CSSProperties}>
             <div className="col-span-2 space-y-5 lg:col-span-1">
               <Link href="/" className="inline-flex items-center gap-2.5">
-                <span aria-hidden className="h-7 w-7 rounded-full border-2 border-gold" />
-                <span className="font-serif text-2xl font-bold text-white">{settings?.brandName ?? "Sawariya Jewels"}</span>
+                {content.brand.footerMark && <span aria-hidden className="h-7 w-7 rounded-full border-2 border-gold" />}
+                <span className="font-serif text-2xl font-bold text-white">{settings?.brandName ?? siteName}</span>
               </Link>
               {settings?.tagline && <p className="max-w-xs text-sm leading-relaxed">{settings.tagline}</p>}
               <div className="flex gap-3">

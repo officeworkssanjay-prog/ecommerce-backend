@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { LoginSchema } from "@ecommerce/shared-types";
 import type { LoginInput } from "@ecommerce/shared-types";
 import { useAuth } from "@/context/AuthContext";
+import { useStore } from "@/context/StoreContext";
 import { applyServerErrors } from "@/lib/forms";
 import { Button } from "@/components/ui/Button";
 import { FormError, Input } from "@/components/ui/Field";
@@ -18,6 +19,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { login } = useAuth();
+  const { siteName, content, fill } = useStore();
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -39,11 +41,11 @@ export function LoginForm() {
   const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
     <AuthShell
-      title="Client Portal Sign In"
-      subtitle="Access your orders, wishlist and saved addresses."
+      title={content.auth.loginTitle}
+      subtitle={fill(content.auth.loginText) ?? ""}
       footer={
         <>
-          New to Sawariya Jewels?{" "}
+          New to {siteName}?{" "}
           <Link href={`/register${suffix}`} className="font-bold text-gold-dark hover:underline">
             Create an account
           </Link>

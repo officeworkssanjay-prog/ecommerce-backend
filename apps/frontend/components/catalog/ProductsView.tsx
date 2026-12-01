@@ -5,14 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useStore } from "@/context/StoreContext";
 import type { Category, Product } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Field";
-import { ErrorState } from "@/components/ui/States";
+import { ErrorState, Skeleton } from "@/components/ui/States";
 import { Breadcrumb, CategoryBanner } from "./CategoryBanner";
 import { getCategoryContent } from "./category-content";
-import { ProductGridSkeleton, SubCategoryChipsSkeleton } from "@/components/ui/Skeletons";
+import { ProductGridSkeleton, SkeletonRegion, SubCategoryChipsSkeleton } from "@/components/ui/Skeletons";
 import { EmptyResults, ProductGrid } from "./ProductGrid";
 import { ProductFilters } from "./ProductFilters";
 import type { FilterUpdates, FilterValues } from "./ProductFilters";
@@ -43,6 +44,7 @@ export function ProductsView() {
   const router = useRouter();
   const params = useSearchParams();
   const wishlist = useWishlist();
+  const store = useStore();
   const [drawer, setDrawer] = useState(false);
 
   const values: FilterValues = {
@@ -64,8 +66,9 @@ export function ProductsView() {
   const bestsellers = useApi(async () => (await api.get<{ products: Product[] }>("/storefront/products?sort=popular&limit=3")).data.products, [], { enabled: empty });
 
   const category = categories.data?.find((c) => c.slug === values.category);
-  const content = getCategoryContent({ category: values.category, categoryName: category?.name, sale: values.sale, search: values.search });
+  const content = getCategoryContent({ category: values.category, record: category, sale: values.sale, search: values.search, content: store.content });
   const image = category?.icon || content.image;
+  const { sizes: guide } = store.content;
   const subCategories = category?.subCategories?.filter((s) => s.status !== false) ?? [];
   const sizes = sizeOptions(list.items, values.size);
 
@@ -99,13 +102,25 @@ export function ProductsView() {
 
   return (
     <>
-      <Breadcrumb title={content.title} />
-      <CategoryBanner content={content} image={image} />
+      {/* A category's heading and photo come with the category list. */}
+      {values.category && categories.loading && !categories.data && !values.search ? (
+        <SkeletonRegion label="Loading category…" className="bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+            <Skeleton className="h-4 w-32" />
+          </div>
+          <Skeleton className="h-64 w-full rounded-none sm:h-[340px]" />
+        </SkeletonRegion>
+      ) : (
+        <>
+          <Breadcrumb title={content.title} />
+          <CategoryBanner content={content} />
+        </>
+      )}
       {values.category && categories.loading && !categories.data && <SubCategoryChipsSkeleton />}
       {category && subCategories.length > 0 && (
         <SubCategoryChips subCategories={subCategories} selected={values.subCategory} image={image} onSelect={(slug) => update({ subCategory: slug })} />
       )}
-      {values.category === "bangles" && <SizeStrip selected={values.size} onSelect={(size) => update({ size })} />}
+      {values.category !== "" && values.category === guide.category && guide.items.length > 0 && <SizeStrip selected={values.size} onSelect={(size) => update({ size })} />}
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">

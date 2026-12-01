@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { pageSeo } from "@/lib/seo";
 import { PolicyPage, Pending } from "@/components/policy/PolicyPage";
 import { RichText } from "@/components/policy/RichText";
 import { getStoreInfo } from "@/lib/storeContent";
 
-export const metadata: Metadata = { title: "Returns", description: "Returns and refunds information for Sawariya Jewels orders." };
+export const generateMetadata = () => pageSeo("returns");
 
 export default async function ReturnsPage() {
   const text = (await getStoreInfo()).content.policies.returns;

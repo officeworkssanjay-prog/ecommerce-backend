@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { pageSeo } from "@/lib/seo";
 import { PolicyPage } from "@/components/policy/PolicyPage";
 import { RichText } from "@/components/policy/RichText";
 import { getStoreInfo } from "@/lib/storeContent";
 
-export const metadata: Metadata = { title: "FAQs", description: "Answers about payments, shipping charges, order tracking and your account." };
+export const generateMetadata = () => pageSeo("faqs");
 
 export default async function FaqsPage() {
   const { content } = await getStoreInfo();

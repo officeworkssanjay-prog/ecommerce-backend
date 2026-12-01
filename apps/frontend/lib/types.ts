@@ -27,6 +27,10 @@ export interface Category {
   name: string;
   slug: string;
   icon?: string | null;
+  eyebrow?: string | null;
+  heading?: string | null;
+  tagline?: string | null;
+  banner?: string | null;
   status: boolean;
   subCategories?: SubCategory[];
   _count?: { subCategories?: number; products?: number };
@@ -79,7 +83,7 @@ export interface Review {
   product?: { id?: string; name: string; slug: string; thumbImage?: string };
 }
 
-export interface Slider { id: string; banner: string; type?: string | null; title?: string | null; subtitle?: string | null; startingPrice?: number | null; btnUrl?: string | null; serial: number; status: boolean }
+export interface Slider { id: string; banner: string; type?: string | null; title?: string | null; subtitle?: string | null; startingPrice?: number | null; btnUrl?: string | null; btnText?: string | null; secondBtnText?: string | null; secondBtnUrl?: string | null; serial: number; status: boolean }
 
 export interface FlashSale {
   id: string;
@@ -200,6 +204,7 @@ export interface PrintData { seller: Seller | null; orders: PrintOrder[] }
 
 // ---------- Store content ----------
 export interface StoreInfo {
+  siteName: string;
   content: StoreContent;
   contact: { email: string | null; phone: string | null; mapUrl: string | null; instagramUrl: string | null };
   shipping: { rules: { name: string; type: string; minCost: number; cost: number }[]; freeFrom: number | null };
