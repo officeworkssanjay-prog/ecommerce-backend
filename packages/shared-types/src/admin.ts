@@ -34,6 +34,24 @@ export const UpdateOrderStatusSchema = z
   .object({ orderStatus: OrderStatusEnum.optional(), paymentStatus: PaymentStatusEnum.optional() })
   .refine((o) => o.orderStatus !== undefined || o.paymentStatus !== undefined, { message: "Provide an order status or a payment status" });
 
+/** Orders to print in one go, e.g. ?ids=<uuid>,<uuid> */
+export const PrintOrdersQuerySchema = z.object({
+  ids: z
+    .string({ required_error: "Select at least one order" })
+    .transform((v) => [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))])
+    .pipe(z.array(uuid("Order")).min(1, "Select at least one order").max(50, "Print at most 50 orders at a time")),
+});
+
+const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
+export const UpdateShipmentSchema = z.object({
+  courierName: z.preprocess(blankToNull, z.string().trim().max(60, "Must be at most 60 characters").nullable()),
+  // Letters, digits and dashes only, so the number always prints as a scannable barcode.
+  trackingNumber: z.preprocess(
+    blankToNull,
+    z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,30}$/, "Use 4 to 30 letters, digits or dashes").nullable()
+  ),
+});
+
 export const AdminUsersQuerySchema = z.object({
   role: z.preprocess(emptyToUndefined, RoleEnum.optional()),
   status: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
@@ -169,6 +187,43 @@ export const UpdateAdvertisementSchema = z.object({
     .passthrough(),
 });
 
+// ---------- storefront menus ----------
+export const MenuLocationEnum = z.enum(["HEADER", "FOOTER"], { errorMap: () => ({ message: "Choose the header or the footer" }) });
+
+const menuItemShape = z.object({
+  location: MenuLocationEnum,
+  parentId: nullableUuid("Parent"),
+  label: z.string({ required_error: "Label is required" }).trim().min(1, "Label is required").max(40, "Label must be at most 40 characters"),
+  url: z.preprocess((v) => (v === "" ? null : v), link.nullish()),
+  highlight: bool.default(false),
+  serial: z.coerce.number({ invalid_type_error: "Order must be a number" }).int("Order must be a whole number").min(0, "Order cannot be negative").max(1000).default(1),
+  status: bool.default(true),
+});
+export const CreateMenuItemSchema = menuItemShape;
+/** An item never moves between the header and the footer. */
+export const UpdateMenuItemSchema = atLeastOne(menuItemShape.omit({ location: true }));
+
+const socialUrl = (label: string) =>
+  z.preprocess(
+    (v) => (v === "" ? null : v),
+    z.string().trim().url(`Enter a valid ${label} URL`).max(300).regex(/^https?:\/\//i, `Enter a valid ${label} URL`).nullish()
+  );
+export const UpdateFooterSettingSchema = z.object({
+  brandName: name("Brand name", 60),
+  tagline: optionalText(200),
+  newsletterTitle: optionalText(80),
+  newsletterText: optionalText(200),
+  instagramUrl: socialUrl("Instagram"),
+  facebookUrl: socialUrl("Facebook"),
+  youtubeUrl: socialUrl("YouTube"),
+  copyright: optionalText(100),
+  /** A list, or one comma-separated string as typed in the admin form. */
+  paymentMethods: z.preprocess(
+    (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v),
+    z.array(z.string().trim().min(1).max(30, "Each name must be at most 30 characters")).max(12, "At most 12 payment methods")
+  ),
+});
+
 // ---------- blog ----------
 const blogCategoryShape = z.object({ name: name("Category name", 80), status: bool.default(true) });
 export const CreateBlogCategorySchema = blogCategoryShape;
@@ -214,6 +269,13 @@ export const UpdateGeneralSettingSchema = z.object({
   prepaidDiscountPercent: z.coerce.number().min(0, "Cannot be negative").max(100, "Cannot exceed 100").default(0),
   codFee: money("COD fee").default(0),
   giftWrapFee: money("Gift wrap fee").default(0),
+  legalName: z.preprocess(blankToNull, optionalText(120)),
+  gstin: z.preprocess(
+    blankToNull,
+    z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/, "Enter a valid 15-character GSTIN").nullish()
+  ),
+  gstPercent: z.coerce.number().min(0, "Cannot be negative").max(100, "Cannot exceed 100").optional(),
+  hsnCode: z.preprocess(blankToNull, z.string().trim().regex(/^\d{4,8}$/, "Enter 4 to 8 digits").nullish()),
 });
 
 export const UpdateEmailSettingSchema = z.object({

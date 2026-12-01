@@ -10,6 +10,7 @@ import { FreeShippingBar } from "@/components/cart/FreeShippingBar";
 import { OrderSummary } from "@/components/cart/OrderSummary";
 import { useCartPricing } from "@/components/cart/useCartPricing";
 import { formatPrice } from "@/lib/format";
+import { PriceSkeleton } from "@/components/ui/Skeletons";
 
 export default function CartPage() {
   const { confirm } = useFeedback();
@@ -92,7 +93,7 @@ export default function CartPage() {
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-sand bg-white px-4 py-3 shadow-card lg:hidden">
         <div aria-live="polite">
           <p className="text-xs text-ink/60">Total</p>
-          <p className="font-serif text-xl text-ink">{pricing ? formatPrice(pricing.finalPayable) : "…"}</p>
+          <p className="font-serif text-xl text-ink">{pricing ? formatPrice(pricing.finalPayable) : error ? "—" : <PriceSkeleton className="h-6 w-24" />}</p>
         </div>
         {blocked ? (
           <Button size="lg" disabled>

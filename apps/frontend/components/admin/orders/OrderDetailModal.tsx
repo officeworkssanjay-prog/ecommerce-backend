@@ -1,15 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Printer } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
+import { printBlocker, printUrl } from "@/lib/invoice";
+import type { PrintType } from "@/lib/invoice";
 import type { Order, OrderStatus } from "@/lib/types";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { useFeedback } from "@/components/ui/Feedback";
 import { FormError, Select } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
+import { ShipmentForm } from "./ShipmentForm";
 import { ORDER_TRANSITIONS } from "./transitions";
+
+const PRINTS: [PrintType, string][] = [
+  ["both", "Label + bill"],
+  ["label", "Label"],
+  ["invoice", "Bill"],
+];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -151,6 +162,20 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
             </tfoot>
           </table>
         </div>
+
+        {order.orderStatus !== "CANCELED" && (
+          <Section title="Courier, label and bill">
+            <ShipmentForm key={order.id} order={order} onSaved={onChanged} />
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand pt-4">
+              {PRINTS.filter(([type]) => !printBlocker(order, type)).map(([type, label]) => (
+                <Link key={type} href={printUrl([order.id], type)} target="_blank" className={buttonClasses("outline", "sm")}>
+                  <Printer className="h-3.5 w-3.5" aria-hidden /> Print {label.toLowerCase()}
+                </Link>
+              ))}
+              {printBlocker(order, "label") && <p className="text-xs text-ink/55">The label can be printed once the online payment is received.</p>}
+            </div>
+          </Section>
+        )}
 
         <Section title="Update order">
           <div aria-live="polite" className="flex flex-col gap-3">

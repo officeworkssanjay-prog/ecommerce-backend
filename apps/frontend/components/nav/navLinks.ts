@@ -1,47 +1,22 @@
-/** The fixed storefront navigation (matches the design). Slugs map to the seeded categories. */
-export interface NavChild {
-  label: string;
-  href: string;
-  slug: string;
+import type { NavLink } from "@/lib/types";
+
+/** How well a menu link matches the current URL: -1 = no match, otherwise the number of query params it pins down. */
+function matchScore(url: string | null, pathname: string, params: { get(name: string): string | null }): number {
+  if (!url?.startsWith("/")) return -1;
+  const [path, query = ""] = url.split("#")[0].split("?");
+  if (path !== pathname) return -1;
+  const wanted = [...new URLSearchParams(query)];
+  return wanted.every(([key, value]) => params.get(key) === value) ? wanted.length : -1;
 }
 
-export interface NavItem {
-  key: string;
-  label: string;
-  href: string;
-  /** Category slugs that mark this item as active. */
-  slugs?: string[];
-  sale?: boolean;
-  children?: NavChild[];
-}
-
-const cat = (slug: string) => `/products?category=${slug}`;
-
-export const navItems: NavItem[] = [
-  { key: "bangles", label: "Bangles", href: cat("bangles"), slugs: ["bangles"] },
-  { key: "necklaces", label: "Necklace", href: cat("necklaces"), slugs: ["necklaces"] },
-  { key: "earrings", label: "Earrings", href: cat("earrings"), slugs: ["earrings"] },
-  { key: "rings", label: "Rings", href: cat("rings"), slugs: ["rings"] },
-  { key: "bridal-sets", label: "Bridal", href: cat("bridal-sets"), slugs: ["bridal-sets"] },
-  {
-    key: "anklets",
-    label: "Anklets & Others",
-    href: cat("anklets"),
-    slugs: ["anklets", "mangalsutras", "bracelets"],
-    children: [
-      { label: "Anklets", slug: "anklets", href: cat("anklets") },
-      { label: "Mangalsutras", slug: "mangalsutras", href: cat("mangalsutras") },
-      { label: "Bracelets", slug: "bracelets", href: cat("bracelets") },
-    ],
-  },
-  { key: "sale", label: "Sale", href: "/products?sale=true", sale: true },
-];
-
-/** Which nav item matches the current /products query, if any. */
-export function activeNavKey(pathname: string, params: { get(name: string): string | null }): string | null {
-  if (pathname !== "/products") return null;
-  if (params.get("sale") === "true") return "sale";
-  const category = params.get("category");
-  if (!category) return null;
-  return navItems.find((i) => i.slugs?.includes(category))?.key ?? null;
+/** Id of the header item for the current page: the most specific link wins, then a highlighted one (e.g. Sale). */
+export function activeNavId(items: NavLink[], pathname: string, params: { get(name: string): string | null }): string | null {
+  let best: { id: string; score: number } | null = null;
+  for (const item of items) {
+    const raw = Math.max(...[item, ...(item.children ?? [])].map((l) => matchScore(l.url, pathname, params)));
+    if (raw < 0) continue;
+    const score = raw + (item.highlight ? 0.5 : 0);
+    if (!best || score > best.score) best = { id: item.id, score };
+  }
+  return best?.id ?? null;
 }

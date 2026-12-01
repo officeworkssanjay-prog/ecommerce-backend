@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/format";
 import type { Blog } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/States";
 import { FormError, Textarea } from "@/components/ui/Field";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -66,7 +67,9 @@ export function CommentSection({ blogId, initial }: { blogId: string; initial: C
         ))}
       </ul>
 
-      {loading ? null : user ? (
+      {loading ? (
+        <Skeleton className="h-40 w-full rounded-3xl" />
+      ) : user ? (
         <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-3xl border border-sand bg-parchment/30 p-6">
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink">Share your thoughts</h3>
           <Textarea label="Your comment" rows={3} error={errors.comment?.message} {...register("comment")} />

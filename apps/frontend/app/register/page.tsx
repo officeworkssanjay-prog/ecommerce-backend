@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { PageLoader } from "@/components/ui/States";
+import { AuthSkeleton } from "@/components/ui/Skeletons";
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<AuthSkeleton fields={4} />}>
       <RegisterForm />
     </Suspense>
   );

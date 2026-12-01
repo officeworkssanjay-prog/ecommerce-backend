@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import type { Review } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/States";
 import { FormError, Select, Textarea } from "@/components/ui/Field";
 import { useFeedback } from "@/components/ui/Feedback";
 import { StarRating } from "@/components/catalog/StarRating";
@@ -114,19 +115,20 @@ export function ReviewsSection({ productId, reviews }: { productId: string; revi
           ) : (
             <p className="text-sm text-ink/60">No reviews yet. Be the first to review this piece.</p>
           )}
-          {!loading &&
-            (user ? (
-              <Button variant="outline" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
-                Write a Review
-              </Button>
-            ) : (
-              <p className="text-sm text-ink/70">
-                <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="font-semibold text-gold-dark underline">
-                  Sign in
-                </Link>{" "}
-                to write a review.
-              </p>
-            ))}
+          {loading ? (
+            <Skeleton className="h-10 w-36" />
+          ) : user ? (
+            <Button variant="outline" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
+              Write a Review
+            </Button>
+          ) : (
+            <p className="text-sm text-ink/70">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="font-semibold text-gold-dark underline">
+                Sign in
+              </Link>{" "}
+              to write a review.
+            </p>
+          )}
         </div>
 
         {user && writing && <ReviewForm productId={productId} />}

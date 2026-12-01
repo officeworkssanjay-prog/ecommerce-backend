@@ -8,7 +8,8 @@ import { useApi } from "@/lib/useApi";
 import { formatDate } from "@/lib/format";
 import type { Blog, BlogCategory, Pagination as PaginationInfo } from "@/lib/types";
 import { Pagination } from "@/components/ui/Pagination";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { BlogCardsSkeleton, BlogListSkeleton } from "@/components/ui/Skeletons";
 import { cn } from "@/lib/cn";
 
 const LIMIT = 9;
@@ -35,7 +36,7 @@ export function BlogsView() {
     router.push(`/blogs${s}`);
   };
 
-  if (loading && !data) return <PageLoader label="Loading journal…" />;
+  if (loading && !data) return <BlogListSkeleton />;
   if (!data) return <ErrorState message={message} onRetry={reload} />;
 
   return (
@@ -51,10 +52,12 @@ export function BlogsView() {
         ))}
       </div>
 
-      {data.blogs.length === 0 ? (
+      {loading ? (
+        <BlogCardsSkeleton />
+      ) : data.blogs.length === 0 ? (
         <EmptyState icon={<BookOpen className="h-10 w-10" aria-hidden />} title="No articles yet" description="There is nothing published in this section. Please check back soon." />
       ) : (
-        <div aria-busy={loading} className={cn("grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3", loading && "opacity-60")}>
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
           {data.blogs.map((b) => (
             <article key={b.id} className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-sand bg-white transition-all hover:shadow-xl">
               <div className="relative aspect-[16/10] overflow-hidden bg-parchment">

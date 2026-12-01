@@ -10,7 +10,8 @@ import type { ChatMessage, ChatPartner } from "@/lib/types";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { ChatSkeleton } from "@/components/ui/Skeletons";
 import { FormError } from "@/components/ui/Field";
 
 const POLL_MS = 15_000;
@@ -95,12 +96,12 @@ export default function ChatDrawer({ isOpen, onClose }: Props) {
   };
 
   let body;
-  if (agent.loading && !agent.data) body = <PageLoader label="Connecting to support…" className="py-10" />;
+  if (agent.loading && !agent.data) body = <ChatSkeleton label="Connecting to support…" />;
   else if (agent.error || !agent.data) {
     body = (
       <ErrorState message={agent.error?.isNotFound ? "Support is not available right now. Please try again later." : agent.message} onRetry={agent.reload} />
     );
-  } else if (!messages && !loadError) body = <PageLoader label="Loading messages…" className="py-10" />;
+  } else if (!messages && !loadError) body = <ChatSkeleton label="Loading messages…" />;
   else if (!messages) body = <ErrorState message={loadError} onRetry={() => setTick((t) => t + 1)} />;
   else if (messages.length === 0) {
     body = <EmptyState icon={<MessageSquare className="h-10 w-10" aria-hidden />} title="Start a conversation" description="Ask us about a product, an order or a custom piece." />;

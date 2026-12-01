@@ -51,6 +51,8 @@ export class CheckoutService {
     const general = await prisma.generalSetting.findFirst();
     const currencyName = general?.currencyName || "USD";
     const currencyIcon = general?.currencyIcon || "$";
+    // Kept on the order so a bill reprinted later still shows the rate that applied.
+    const gstPercent = general?.gstin && Number(general.gstPercent) > 0 ? Number(general.gstPercent) : null;
 
     // Fail early (before reserving stock) if online payment can't work.
     if (input.paymentMethod === "RAZORPAY" && !env.razorpayEnabled) {
@@ -61,7 +63,7 @@ export class CheckoutService {
     let order: Awaited<ReturnType<typeof CheckoutService.createOrderTx>> | null = null;
     for (let attempt = 0; attempt < 5 && !order; attempt++) {
       try {
-        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon);
+        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon, gstPercent);
       } catch (err) {
         if (!isInvoiceCollision(err) || attempt === 4) throw err;
       }
@@ -101,7 +103,8 @@ export class CheckoutService {
     input: CheckoutInput,
     address: { name: string; email: string; phone: string; country: string; state: string; city: string; zipCode: string; address: string; addressType: string },
     currencyName: string,
-    currencyIcon: string
+    currencyIcon: string,
+    gstPercent: number | null
   ) {
     return prisma.$transaction(async (tx) => {
       const priced = await priceOrder(tx, {
@@ -160,6 +163,7 @@ export class CheckoutService {
           codFee: fromCents(priced.codFeeCents),
           giftWrap: priced.giftWrap,
           giftWrapFee: fromCents(priced.giftWrapFeeCents),
+          gstPercent,
           paymentStatus: PaymentStatus.UNPAID,
           orderStatus: OrderStatus.PENDING,
           orderAddress: {

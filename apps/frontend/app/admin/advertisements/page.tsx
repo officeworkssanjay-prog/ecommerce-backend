@@ -12,7 +12,8 @@ import { humanize } from "@/lib/format";
 import type { Advertisement } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, FormError, Input } from "@/components/ui/Field";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { AdminFormsPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { useFeedback } from "@/components/ui/Feedback";
 import { PageHeader } from "@/components/admin/AdminKit";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -71,7 +72,7 @@ function SlotForm({ slotKey, ad, onSaved }: { slotKey: string; ad?: Advertisemen
 
 export default function AdvertisementsPage() {
   const { data, loading, error, message, reload } = useApi(async () => (await api.get<Advertisement[]>("/admin/advertisements")).data);
-  if (loading && !data) return <PageLoader />;
+  if (loading && !data) return <AdminFormsPageSkeleton forms={2} columns />;
   if (error) return <ErrorState message={message} onRetry={reload} />;
 
   const ads = data ?? [];

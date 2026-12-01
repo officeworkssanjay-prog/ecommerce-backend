@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PageLoader } from "@/components/ui/States";
+import { ProductsPageSkeleton } from "@/components/ui/Skeletons";
 import { ProductsView } from "@/components/catalog/ProductsView";
 
 export const metadata = {
@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function ProductsPage() {
   return (
-    <Suspense fallback={<PageLoader label="Loading jewellery…" />}>
+    <Suspense fallback={<ProductsPageSkeleton />}>
       <ProductsView />
     </Suspense>
   );

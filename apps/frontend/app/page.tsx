@@ -2,7 +2,8 @@
 
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { HomeSkeleton } from "@/components/ui/Skeletons";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { TrustStrip } from "@/components/home/TrustStrip";
 import { CategoryGrid } from "@/components/home/CategoryGrid";
@@ -19,7 +20,7 @@ export default function HomePage() {
   return (
     <div className="bg-cream font-sans text-ink selection:bg-gold/30 selection:text-ink">
       {loading && !data ? (
-        <PageLoader label="Loading the collection…" className="min-h-[60vh]" />
+        <HomeSkeleton />
       ) : !data ? (
         <ErrorState message={message} onRetry={reload} />
       ) : (

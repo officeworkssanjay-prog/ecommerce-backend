@@ -1,18 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Printer } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import type { Order } from "@/lib/types";
+import { printUrl } from "@/lib/invoice";
 import { useApi } from "@/lib/useApi";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader } from "@/components/admin/AdminKit";
 import type { Column } from "@/components/admin/AdminKit";
 import { OrderDetailModal } from "@/components/admin/orders/OrderDetailModal";
 import { ORDER_STATUSES } from "@/components/admin/orders/transitions";
+
+const MAX_PRINT = 50;
 
 export default function AdminOrdersPage() {
   const [status, setStatus] = useState("");
@@ -22,7 +27,35 @@ export default function AdminOrdersPage() {
   // Always show the freshest copy of the open order (it changes after a reload).
   const selected = data?.find((o) => o.id === selectedId) ?? null;
 
+  // Only orders still on screen count; cancelled orders are never printed.
+  const printable = (data ?? []).filter((o) => o.orderStatus !== "CANCELED");
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const picked = printable.filter((o) => checked.has(o.id)).map((o) => o.id);
+  const allIds = printable.slice(0, MAX_PRINT).map((o) => o.id);
+  const allPicked = allIds.length > 0 && allIds.every((id) => checked.has(id));
+  const toggle = (id: string, on: boolean) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const columns: Column<Order>[] = [
+    {
+      key: "pick",
+      header: "Print",
+      render: (o) => (
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-gold-dark"
+          aria-label={`Select order #${o.invoiceId} for printing`}
+          disabled={o.orderStatus === "CANCELED"}
+          checked={o.orderStatus !== "CANCELED" && checked.has(o.id)}
+          onChange={(e) => toggle(o.id, e.target.checked)}
+        />
+      ),
+    },
     { key: "invoice", header: "Order", render: (o) => <span className="font-medium">#{o.invoiceId}</span> },
     {
       key: "customer",
@@ -53,9 +86,16 @@ export default function AdminOrdersPage() {
       header: "",
       className: "text-right",
       render: (o) => (
-        <Button size="sm" variant="outline" onClick={() => setSelectedId(o.id)} aria-label={`View order #${o.invoiceId}`}>
-          View
-        </Button>
+        <div className="flex justify-end gap-2">
+          {o.orderStatus !== "CANCELED" && (
+            <Link href={printUrl([o.id])} target="_blank" className={buttonClasses("outline", "sm")} aria-label={`Print label and bill for order #${o.invoiceId}`}>
+              <Printer className="h-3.5 w-3.5" aria-hidden /> Print
+            </Link>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setSelectedId(o.id)} aria-label={`View order #${o.invoiceId}`}>
+            View
+          </Button>
+        </div>
       ),
     },
   ];
@@ -63,7 +103,7 @@ export default function AdminOrdersPage() {
   return (
     <div>
       <PageHeader title="Orders" description="Review orders and move them through fulfilment." />
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Select aria-label="Filter by order status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-64">
           <option value="">All statuses</option>
           {ORDER_STATUSES.map((s) => (
@@ -72,6 +112,23 @@ export default function AdminOrdersPage() {
             </option>
           ))}
         </Select>
+        {allIds.length > 0 && (
+          <label className="flex items-center gap-2 text-sm text-ink/80">
+            <input type="checkbox" className="h-4 w-4 accent-gold-dark" checked={allPicked} onChange={(e) => setChecked(new Set(e.target.checked ? allIds : []))} />
+            {printable.length > MAX_PRINT ? `Select latest ${MAX_PRINT}` : "Select all"}
+          </label>
+        )}
+        {picked.length > MAX_PRINT ? (
+          <p role="status" className="text-sm text-danger">
+            Select at most {MAX_PRINT} orders to print
+          </p>
+        ) : (
+          picked.length > 0 && (
+            <Link href={printUrl(picked)} target="_blank" className={buttonClasses("primary")}>
+              <Printer className="h-4 w-4" aria-hidden /> Print selected ({picked.length})
+            </Link>
+          )
+        )}
       </div>
       <div aria-live="polite">
         {message && !data ? (

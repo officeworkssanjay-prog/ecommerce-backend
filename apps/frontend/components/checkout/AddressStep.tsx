@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import type { Address } from "@/lib/types";
 import { AddressForm } from "@/components/account/AddressForm";
 import { Button } from "@/components/ui/Button";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { OptionCardsSkeleton } from "@/components/ui/Skeletons";
 import { useFeedback } from "@/components/ui/Feedback";
 import { cn } from "@/lib/cn";
 import { PincodeNote } from "@/components/pincode/PincodeNote";
@@ -32,7 +33,7 @@ export function AddressStep({ addresses, loading, error, reload, selectedId, onS
   const { toast } = useFeedback();
   const [adding, setAdding] = useState(false);
 
-  if (loading && !addresses) return <PageLoader label="Loading your addresses…" className="py-10" />;
+  if (loading && !addresses) return <OptionCardsSkeleton label="Loading your addresses…" />;
   if (error && !addresses) return <ErrorState message={error} onRetry={reload} />;
 
   const list = addresses ?? [];

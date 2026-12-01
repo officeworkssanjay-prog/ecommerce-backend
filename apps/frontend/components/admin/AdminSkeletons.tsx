@@ -1,0 +1,135 @@
+import { cn } from "@/lib/cn";
+import { Skeleton } from "@/components/ui/States";
+import { FieldSkeleton, SkeletonRegion } from "@/components/ui/Skeletons";
+
+const times = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+function HeaderShapes() {
+  return (
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <Skeleton className="h-10 w-36" />
+    </div>
+  );
+}
+
+function TableShapes({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-sand bg-white">
+      <div className="bg-parchment/60 px-4 py-3">
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+      {times(rows).map((i) => (
+        <div key={i} className="grid grid-cols-4 gap-6 border-t border-sand px-4 py-4">
+          {times(4).map((j) => (
+            <Skeleton key={j} className="h-4 w-full" />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FormShapes({ fields }: { fields: number }) {
+  return (
+    <div className="rounded-lg border border-sand bg-white p-5">
+      <Skeleton className="h-6 w-40" />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {times(fields).map((i) => (
+          <FieldSkeleton key={i} />
+        ))}
+      </div>
+      <Skeleton className="mt-5 h-10 w-32" />
+    </div>
+  );
+}
+
+/** Heading and table: the shape of most admin pages. */
+export function AdminPageSkeleton() {
+  return (
+    <SkeletonRegion>
+      <HeaderShapes />
+      <TableShapes />
+    </SkeletonRegion>
+  );
+}
+
+export function AdminStatsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading dashboard…" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {times(5).map((i) => (
+        <div key={i} className="space-y-3 rounded-lg border border-sand bg-white p-5">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-5 w-5" />
+          </div>
+          <Skeleton className="h-9 w-28" />
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
+export function AdminFormSkeleton({ fields = 6 }: { fields?: number }) {
+  return (
+    <SkeletonRegion>
+      <FormShapes fields={fields} />
+    </SkeletonRegion>
+  );
+}
+
+/** Heading and several form cards; `columns` places them side by side. */
+export function AdminFormsPageSkeleton({ forms = 3, columns = false }: { forms?: number; columns?: boolean }) {
+  return (
+    <SkeletonRegion>
+      <HeaderShapes />
+      <div className={cn("grid gap-6", columns ? "lg:grid-cols-2" : "max-w-4xl")}>
+        {times(forms).map((i) => (
+          <FormShapes key={i} fields={columns ? 2 : 6} />
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Heading, one form and a table. */
+export function AdminFormTableSkeleton() {
+  return (
+    <SkeletonRegion className="space-y-6">
+      <HeaderShapes />
+      <FormShapes fields={2} />
+      <TableShapes rows={4} />
+    </SkeletonRegion>
+  );
+}
+
+/** Sidebar, top bar and page, shown while the admin session is checked. */
+export function AdminShellSkeleton() {
+  return (
+    <SkeletonRegion label="Checking your access…" className="flex min-h-screen flex-1 bg-cream">
+      <div className="hidden h-screen w-64 shrink-0 flex-col border-r border-ink-soft bg-ink-deep lg:flex">
+        <div className="flex h-16 items-center border-b border-ink-soft px-6">
+          <Skeleton className="h-5 w-36 bg-white/10" />
+        </div>
+        <div className="space-y-4 px-6 py-6">
+          {times(12).map((i) => (
+            <Skeleton key={i} className="h-5 w-full bg-white/10" />
+          ))}
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-16 items-center justify-end gap-4 border-b border-sand bg-white px-4 sm:px-8">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-8 w-8 rounded-full" />
+        </div>
+        <div className="px-4 py-6 sm:px-8 sm:py-8">
+          <HeaderShapes />
+          <TableShapes />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}

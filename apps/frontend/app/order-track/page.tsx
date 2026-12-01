@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { TrackOrderSkeleton } from "@/components/ui/Skeletons";
 import { TrackLookup } from "@/components/track/TrackLookup";
 import { TrackResult } from "@/components/track/TrackResult";
 import type { TrackedOrder } from "@/components/track/trackTypes";
@@ -32,7 +33,7 @@ function OrderTrackContent() {
 
 export default function OrderTrackPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TrackOrderSkeleton />}>
       <OrderTrackContent />
     </Suspense>
   );

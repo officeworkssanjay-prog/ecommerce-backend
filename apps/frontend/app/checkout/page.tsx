@@ -10,7 +10,7 @@ import { useApi } from "@/lib/useApi";
 import { formatPrice } from "@/lib/format";
 import type { Address } from "@/lib/types";
 import { FormError } from "@/components/ui/Field";
-import { PageLoader } from "@/components/ui/States";
+import { CheckoutSkeleton, OptionCardsSkeleton } from "@/components/ui/Skeletons";
 import { AddressStep } from "@/components/checkout/AddressStep";
 import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
 import { ContactStep } from "@/components/checkout/ContactStep";
@@ -56,7 +56,7 @@ export default function CheckoutPage() {
   const pincode = usePincode(address?.zipCode);
 
   if (outcome) return <Outcomes outcome={outcome} busy={busy} error={checkoutError} onRetry={retryPayment} onCancel={cancelUnpaid} />;
-  if (authLoading || !user) return <PageLoader label="Checking your session…" />;
+  if (authLoading || !user) return <CheckoutSkeleton />;
   if (cart.items.length === 0) {
     return (
       <div className="mx-auto max-w-4xl px-4">
@@ -114,7 +114,7 @@ export default function CheckoutPage() {
       userName={user.name}
       userEmail={user.email}
     />,
-    pricing ? <DeliveryStep key="d" rules={rules} pricing={pricing} onSelect={setShippingRuleId} onContinue={() => setStep(3)} /> : <PageLoader key="d" label="Calculating shipping…" className="py-10" />,
+    pricing ? <DeliveryStep key="d" rules={rules} pricing={pricing} onSelect={setShippingRuleId} onContinue={() => setStep(3)} /> : <OptionCardsSkeleton key="d" label="Calculating shipping…" />,
     <div key="p" className="space-y-3">
       <PaymentStep online={onlineAvailable} value={method} onChange={setPayment} onPlace={onPlace} placing={busy} total={pricing?.finalPayable ?? 0} disabled={!ready} codBlocked={codBlocked} hints={hints} giftWrap={giftWrap} onGiftWrap={setGiftWrap} />
       {unserviceable && <p role="alert" className="text-xs text-danger">We do not deliver to {address?.zipCode}. Choose a different address.</p>}

@@ -26,6 +26,7 @@ Base URL: `/api` (through the web app) or `http://localhost:5000/api` (direct). 
 | GET | `/api/storefront/products/:slug` | public | **Product by slug.**  |
 | GET | `/api/storefront/flash-sale` | public | **Flash sale.**  |
 | GET | `/api/storefront/categories` | public | **Categories.**  |
+| GET | `/api/storefront/navigation` | public | **Header menu and footer.** Active items only, in display order. |
 | GET | `/api/storefront/brands` | public | **Brands.**  |
 | GET | `/api/storefront/pincode/:pincode` | public | **Pincode check.** `configured: false` means the store has not set delivery areas, so delivery is unrestricted. |
 | POST | `/api/storefront/products/:slug/notify` | public | **Notify me (sold-out product).** Only for products with no stock; one request per product and email. |
@@ -88,6 +89,8 @@ Base URL: `/api` (through the web app) or `http://localhost:5000/api` (direct). 
 |---|---|---|---|
 | GET | `/api/admin/dashboard` | admin | **Dashboard.**  |
 | GET | `/api/admin/orders` | admin | **Orders.**  |
+| GET | `/api/admin/orders/print?ids=` | admin | **Data for labels and bills.** Up to 50 order ids, plus the seller details. |
+| PUT | `/api/admin/orders/:id/shipment` | admin | **Courier name and tracking (AWB) number.** |
 | PUT | `/api/admin/orders/:id/status` | admin | **Update order status.** Transitions are enforced; CANCELED restocks. |
 | GET | `/api/admin/users` | admin | **Users.**  |
 | POST | `/api/admin/users` | admin | **Create user.**  |
@@ -133,6 +136,8 @@ Base URL: `/api` (through the web app) or `http://localhost:5000/api` (direct). 
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
+| GET | `/api/admin/menu-items` | admin | **Menu items.** POST/PUT/DELETE: { location: HEADER|FOOTER (create only), parentId?, label, url, highlight?, serial?, status? }. Two levels deep; top-level footer items are column headings without a url. |
+| PUT | `/api/admin/footer` | admin | **Footer content.** { brandName, tagline?, newsletterTitle?, newsletterText?, instagramUrl?, facebookUrl?, youtubeUrl?, copyright?, paymentMethods }. GET returns the current values. |
 | GET | `/api/admin/pincodes` | admin | **Serviceable pincodes.** POST/PUT/DELETE: { pincode (6 digits), city?, state?, deliveryDays?, codAvailable?, status? }. While the list is empty, delivery is not restricted. |
 | GET | `/api/admin/stock-alerts` | admin | **Stock alerts.** Notify-me requests from buyers. |
 | GET | `/api/admin/shipping-rules` | admin | **Shipping rules.** POST/PUT/DELETE: { name, type: flat_cost\|min_cost, minCost?, cost, status? } |

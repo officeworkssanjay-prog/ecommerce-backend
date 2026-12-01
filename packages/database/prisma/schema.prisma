@@ -268,6 +268,9 @@ model Order {
   codFee         Decimal @default(0) @db.Decimal(12, 2)
   giftWrap       Boolean @default(false)
   giftWrapFee    Decimal @default(0) @db.Decimal(12, 2)
+  gstPercent     Decimal? @db.Decimal(5, 2) // GST rate included in the price when the order was placed
+  courierName    String?        // Filled in by the admin when the parcel is booked
+  trackingNumber String?        // Courier AWB number, printed as the label barcode
 
   // Immutable JSON snapshots
   orderAddress   Json           // Full shipping & billing snapshot
@@ -539,6 +542,10 @@ model GeneralSetting {
   prepaidDiscountPercent Decimal @default(0) @db.Decimal(5, 2) // % off for online (prepaid) orders
   codFee       Decimal  @default(0) @db.Decimal(12, 2)         // flat fee added to cash-on-delivery orders
   giftWrapFee  Decimal  @default(0) @db.Decimal(12, 2)         // optional gift wrap price
+  legalName    String?                                         // business name printed on labels and bills
+  gstin        String?
+  gstPercent   Decimal  @default(0) @db.Decimal(5, 2)          // GST already included in prices
+  hsnCode      String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -609,4 +616,44 @@ model StockAlert {
 
   @@unique([productId, email])
   @@index([productId])
+}
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+}
+
+/// Storefront links managed by the admin. HEADER: top-level items, children form a dropdown.
+/// FOOTER: top-level items are column headings (no url), children are the links below them.
+model MenuItem {
+  id        String       @id @default(uuid())
+  location  MenuLocation
+  parentId  String?
+  label     String
+  url       String?
+  highlight Boolean      @default(false) // shown in the accent colour, e.g. "Sale"
+  serial    Int          @default(1)
+  status    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  parent    MenuItem?    @relation("MenuTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children  MenuItem[]   @relation("MenuTree")
+
+  @@index([location, parentId, serial])
+}
+
+/// Single row (id "main"): everything in the footer that is not a link column.
+model FooterSetting {
+  id              String   @id @default("main")
+  brandName       String
+  tagline         String?
+  newsletterTitle String?
+  newsletterText  String?
+  instagramUrl    String?
+  facebookUrl     String?
+  youtubeUrl      String?
+  copyright       String?
+  paymentMethods  String[]
+  updatedAt       DateTime @updatedAt
 }

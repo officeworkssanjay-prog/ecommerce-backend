@@ -9,7 +9,8 @@ import type { Order } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
-import { ErrorState, PageLoader } from "@/components/ui/States";
+import { ErrorState } from "@/components/ui/States";
+import { AdminStatsSkeleton } from "@/components/admin/AdminSkeletons";
 import { DataTable, PageHeader } from "@/components/admin/AdminKit";
 import type { Column } from "@/components/admin/AdminKit";
 
@@ -58,7 +59,7 @@ export default function AdminDashboardPage() {
       <PageHeader title="Dashboard" description="How the store is doing right now." />
 
       {stats.loading && !stats.data ? (
-        <PageLoader label="Loading dashboard…" className="py-12" />
+        <AdminStatsSkeleton />
       ) : stats.message && !stats.data ? (
         <ErrorState message={stats.message} onRetry={stats.reload} />
       ) : stats.data ? (

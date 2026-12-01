@@ -37,6 +37,10 @@ export function GeneralSection({ value, onSaved }: { value: AdminSettings["gener
       prepaidDiscountPercent: value?.prepaidDiscountPercent ?? 0,
       codFee: value?.codFee ?? 0,
       giftWrapFee: value?.giftWrapFee ?? 0,
+      legalName: value?.legalName ?? "",
+      gstin: value?.gstin ?? "",
+      gstPercent: value?.gstPercent ?? 0,
+      hsnCode: value?.hsnCode ?? "",
     },
   });
 
@@ -56,7 +60,7 @@ export function GeneralSection({ value, onSaved }: { value: AdminSettings["gener
       <Input label="Site name" required className="sm:col-span-2" error={errors.siteName?.message} {...register("siteName")} />
       <Input label="Contact email" type="email" error={errors.contactEmail?.message} {...register("contactEmail")} />
       <Input label="Contact phone" type="tel" error={errors.contactPhone?.message} {...register("contactPhone")} />
-      <Textarea label="Address" rows={2} className="sm:col-span-2" error={errors.contactAddress?.message} {...register("contactAddress")} />
+      <Textarea label="Address" hint="Also printed on labels and bills as the sender and return address." rows={2} className="sm:col-span-2" error={errors.contactAddress?.message} {...register("contactAddress")} />
       <Input label="Map URL" className="sm:col-span-2" error={errors.mapUrl?.message} {...register("mapUrl")} />
       <Input label="Currency code" required hint="3 letters, e.g. INR" error={errors.currencyName?.message} {...register("currencyName")} />
       <Input label="Currency symbol" required error={errors.currencyIcon?.message} {...register("currencyIcon")} />
@@ -64,6 +68,10 @@ export function GeneralSection({ value, onSaved }: { value: AdminSettings["gener
       <Input label="Prepaid discount (%)" type="number" step="0.01" min="0" max="100" hint="Taken off the order when paid online. 0 for none." error={errors.prepaidDiscountPercent?.message} {...register("prepaidDiscountPercent")} />
       <Input label="COD fee" type="number" step="0.01" min="0" hint="Added to cash on delivery orders. 0 for none." error={errors.codFee?.message} {...register("codFee")} />
       <Input label="Gift wrap fee" type="number" step="0.01" min="0" hint="Charged when a customer adds gift wrap. 0 hides the option." error={errors.giftWrapFee?.message} {...register("giftWrapFee")} />
+      <Input label="Business name for bills" hint="Leave blank to use the site name." error={errors.legalName?.message} {...register("legalName")} />
+      <Input label="GSTIN" hint="With a GSTIN and a GST rate, the bill becomes a tax invoice." error={errors.gstin?.message} {...register("gstin")} />
+      <Input label="GST rate (%)" type="number" step="0.01" min="0" max="100" hint="Already included in your prices. Saved with each new order." error={errors.gstPercent?.message} {...register("gstPercent")} />
+      <Input label="HSN code" inputMode="numeric" hint="Printed on the bill. Confirm it with your accountant." error={errors.hsnCode?.message} {...register("hsnCode")} />
     </SettingsCard>
   );
 }

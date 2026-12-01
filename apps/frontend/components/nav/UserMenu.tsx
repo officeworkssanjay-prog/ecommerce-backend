@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Heart, LayoutDashboard, LogOut, MapPin, Package, Star, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/States";
 
 const item = "flex items-center gap-2.5 px-4 py-2 text-cream/90 transition-colors hover:bg-white/5";
 
@@ -25,7 +26,7 @@ export function UserMenu() {
   }, [open]);
 
   if (!user) {
-    if (loading) return <span className="h-8 w-20" aria-hidden />;
+    if (loading) return <Skeleton className="h-8 w-20 rounded-full bg-white/10" />;
     return (
       <div className="flex items-center gap-2">
         <Link href="/login" className="rounded-full border border-gold bg-ink px-5 py-1.5 text-xs font-semibold tracking-wider text-parchment transition-colors hover:bg-ink-soft">

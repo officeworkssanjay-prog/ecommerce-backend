@@ -5,6 +5,7 @@ import type { Product } from "@/lib/types";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { effectivePrice, formatPrice } from "@/lib/format";
+import { ProductStripSkeleton } from "@/components/ui/Skeletons";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { useRecentlyViewed } from "./useRecentlyViewed";
 
@@ -37,7 +38,7 @@ export function RelatedProducts({ products, wishlist }: { products: Product[]; w
 /** Products viewed earlier on this device (localStorage), loaded by slug; hidden while empty. */
 export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
   const slugs = useRecentlyViewed(currentSlug);
-  const { data } = useApi(
+  const { data, loading } = useApi(
     async () => {
       const results = await Promise.allSettled(slugs.map((s) => api.get<Product>(`/storefront/products/${encodeURIComponent(s)}`)));
       return results.flatMap((r) => (r.status === "fulfilled" ? [r.value.data] : []));
@@ -46,6 +47,7 @@ export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
     { enabled: slugs.length > 0 }
   );
   const products = slugs.length > 0 ? (data ?? []) : [];
+  if (loading && !data) return <ProductStripSkeleton />;
   if (products.length === 0) return null;
 
   return (

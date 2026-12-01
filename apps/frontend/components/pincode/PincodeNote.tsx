@@ -1,4 +1,6 @@
 import { AlertCircle, Truck } from "lucide-react";
+import { Skeleton } from "@/components/ui/States";
+import { SkeletonRegion } from "@/components/ui/Skeletons";
 import type { PincodeState } from "./usePincode";
 
 /** Result line for a pincode lookup. Shows nothing when the store has no delivery restrictions configured. */
@@ -6,9 +8,9 @@ export function PincodeNote({ state }: { state: PincodeState }) {
   if (state.status === "idle") return null;
   if (state.status === "loading") {
     return (
-      <p role="status" className="text-xs text-ink/60">
-        Checking delivery…
-      </p>
+      <SkeletonRegion label="Checking delivery…">
+        <Skeleton className="h-4 w-44" />
+      </SkeletonRegion>
     );
   }
   if (state.status === "error") {

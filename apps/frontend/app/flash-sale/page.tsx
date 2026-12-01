@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { FlashSale } from "@/lib/types";
 import { buttonClasses } from "@/components/ui/Button";
-import { EmptyState, ErrorState, PageLoader } from "@/components/ui/States";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { FlashSaleSkeleton } from "@/components/ui/Skeletons";
 import { CountdownDials } from "@/components/catalog/CountdownDials";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { useCountdown } from "@/components/catalog/useCountdown";
@@ -85,7 +86,7 @@ function NoSale() {
 export default function FlashSalePage() {
   const { data, loading, message, error, reload } = useApi(async () => (await api.get<FlashSale | null>("/storefront/flash-sale")).data);
 
-  if (loading && data === null && !error) return <PageLoader label="Loading flash sale…" className="min-h-[60vh]" />;
+  if (loading && data === null && !error) return <FlashSaleSkeleton />;
   if (error) return <ErrorState message={message} onRetry={reload} />;
   if (!data) return <NoSale />;
   return <FlashSaleContent sale={data} />;
