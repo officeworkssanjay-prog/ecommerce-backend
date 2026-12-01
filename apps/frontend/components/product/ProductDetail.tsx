@@ -8,6 +8,7 @@ import type { Pagination, Product, ProductType } from "@/lib/types";
 import { ErrorState } from "@/components/ui/States";
 import { ProductDetailSkeleton, ProductStripSkeleton } from "@/components/ui/Skeletons";
 import { buttonClasses } from "@/components/ui/Button";
+import { PromoBanner } from "@/components/PromoBanner";
 import { StarRating } from "@/components/catalog/StarRating";
 import { useWishlist } from "@/components/catalog/useWishlist";
 import { discountPercent } from "@/components/catalog/pricing";
@@ -109,6 +110,7 @@ export function ProductDetail({ slug }: { slug: string }) {
         </div>
       </div>
 
+      <PromoBanner slot="productpage_banner" className="max-w-7xl" />
       <CompleteTheLook key={product.id + companions.map((c) => c.id).join()} current={product} companions={companions} />
       <ReviewsSection productId={product.id} reviews={reviews} />
       {othersLoading && !others ? <ProductStripSkeleton className="pt-14" /> : <RelatedProducts products={related} wishlist={wishlist} />}

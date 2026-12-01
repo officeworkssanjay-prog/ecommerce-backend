@@ -6,6 +6,15 @@ export function safeNext(next: string | null | undefined): string | null {
   return next;
 }
 
+/** Good-news banner above or instead of a form. */
+export function AuthNotice({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+      {children}
+    </div>
+  );
+}
+
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="flex min-h-[75vh] items-center justify-center px-4 py-12">

@@ -119,12 +119,12 @@ export default function BlogsPage() {
         {tab === "posts" ? (
           <>
             {!cats.loading && !cats.data?.length && <p className="mb-3 text-sm text-ink/60">Create a blog category first, then you can add posts.</p>}
-            {posts.error ? <ErrorState message={posts.message} onRetry={posts.reload} /> : <DataTable columns={postColumns} rows={posts.data} loading={posts.loading} emptyTitle="No posts yet" />}
+            {posts.error ? <ErrorState message={posts.message} onRetry={posts.reload} /> : <DataTable key="posts" searchLabel="Search posts" searchText={(b) => b.title} columns={postColumns} rows={posts.data} loading={posts.loading} emptyTitle="No posts yet" />}
           </>
         ) : cats.error ? (
           <ErrorState message={cats.message} onRetry={cats.reload} />
         ) : (
-          <DataTable columns={catColumns} rows={cats.data} loading={cats.loading} emptyTitle="No blog categories yet" />
+          <DataTable key="categories" columns={catColumns} rows={cats.data} loading={cats.loading} emptyTitle="No blog categories yet" />
         )}
       </div>
       {editPost && (

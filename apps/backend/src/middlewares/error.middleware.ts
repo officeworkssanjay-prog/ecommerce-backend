@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { Prisma } from "@ecommerce/database";
 import { ZodError } from "zod";
 import { env } from "../config/env";
-import { AppError } from "../utils/errors";
+import { AppError, isForeignKeyError } from "../utils/errors";
 import { formatZodError } from "./validate";
 
 export function notFoundHandler(req: Request, res: Response) {
@@ -42,11 +42,10 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
     if (err.code === "P2025") {
       return res.status(404).json({ success: false, message: "Record not found" });
     }
-    if (err.code === "P2003") {
-      return res
-        .status(409)
-        .json({ success: false, message: "This record is referenced by other data and cannot be changed" });
-    }
+  }
+
+  if (isForeignKeyError(err)) {
+    return res.status(409).json({ success: false, message: "This record is referenced by other data and cannot be changed" });
   }
 
   if (err?.name === "MulterError") {

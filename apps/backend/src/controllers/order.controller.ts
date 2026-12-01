@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
 import { prisma } from "@ecommerce/database";
 import { CheckoutInput, PricingRequest, VerifyPaymentInput } from "@ecommerce/shared-types";
-import { env } from "../config/env";
 import { CheckoutService } from "../services/checkout.service";
+import { getPaymentAvailability } from "../services/payment-methods";
 import { fromCents, priceOrder } from "../services/pricing.service";
 import { AppError } from "../utils/errors";
 
@@ -11,15 +11,18 @@ export class OrderController {
   /** Cart preview: every number comes from the database, never from the client. */
   static async calculatePricing(req: Request, res: Response) {
     const body = req.body as PricingRequest;
-    const priced = await priceOrder(prisma, {
-      items: body.items,
-      couponCode: body.couponCode,
-      shippingRuleId: body.shippingRuleId,
-      userId: req.user?.id,
-      strictCoupon: false,
-      paymentMethod: body.paymentMethod,
-      giftWrap: body.giftWrap,
-    });
+    const [priced, available] = await Promise.all([
+      priceOrder(prisma, {
+        items: body.items,
+        couponCode: body.couponCode,
+        shippingRuleId: body.shippingRuleId,
+        userId: req.user?.id,
+        strictCoupon: false,
+        paymentMethod: body.paymentMethod,
+        giftWrap: body.giftWrap,
+      }),
+      getPaymentAvailability(prisma),
+    ]);
 
     return res.json({
       success: true,
@@ -55,7 +58,8 @@ export class OrderController {
           type: priced.shipping.type,
           cost: fromCents(priced.shipping.costCents),
         },
-        onlinePaymentAvailable: env.razorpayEnabled,
+        onlinePaymentAvailable: available.online,
+        codAvailable: available.cod,
       },
     });
   }
@@ -113,6 +117,8 @@ export class OrderController {
         paymentStatus: true,
         createdAt: true,
         updatedAt: true,
+        courierName: true,
+        trackingNumber: true,
         orderAddress: true,
         orderProducts: { select: { productName: true, qty: true, unitPrice: true } },
       },

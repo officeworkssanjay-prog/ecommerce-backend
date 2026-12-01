@@ -28,7 +28,7 @@ export default function CommentsPage() {
     },
     { key: "user", header: "Author", render: (c: AdminBlogComment) => (<><div>{c.user?.name}</div><div className="text-xs text-ink/60">{c.user?.email}</div></>) },
     { key: "date", header: "Date", render: (c: AdminBlogComment) => formatDate(c.createdAt) },
-    { key: "status", header: "Status", render: (c: AdminBlogComment) => <StatusPill active={c.status} onLabel="Visible" offLabel="Hidden" /> },
+    { key: "status", header: "Status", render: (c: AdminBlogComment) => <StatusPill active={c.status} onLabel="Visible" offLabel="Not shown" /> },
     {
       key: "actions",
       header: "",
@@ -49,8 +49,8 @@ export default function CommentsPage() {
 
   return (
     <div>
-      <PageHeader title="Blog comments" description="Approve, hide or delete comments left on blog posts." />
-      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable columns={columns} rows={data} loading={loading} emptyTitle="No comments yet" />}
+      <PageHeader title="Blog comments" description="New comments stay off the blog until you approve them." />
+      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable searchLabel="Search comments" searchText={(c) => [c.comment, c.blog?.title, c.user?.name, c.user?.email].join(" ")} columns={columns} rows={data} loading={loading} emptyTitle="No comments yet" />}
     </div>
   );
 }

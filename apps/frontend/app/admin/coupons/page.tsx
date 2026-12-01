@@ -89,7 +89,7 @@ export default function CouponsPage() {
       {error ? (
         <ErrorState message={message} onRetry={reload} />
       ) : (
-        <DataTable columns={columns} rows={data} loading={loading} emptyTitle="No coupons yet" emptyDescription="Create a code to offer customers a discount." />
+        <DataTable columns={columns} rows={data} searchLabel="Coupon name or code" searchText={(c) => [c.name, c.code].join(" ")} loading={loading} emptyTitle="No coupons yet" emptyDescription="Create a code to offer customers a discount." />
       )}
       {editing && (
         <CouponForm

@@ -2,6 +2,8 @@ import { RequestHandler, Router } from "express";
 import { ZodTypeAny } from "zod";
 import {
   AddFlashSaleProductSchema,
+  AdminListQuerySchema,
+  UpdateFlashSaleProductSchema,
   AdminOrdersQuerySchema,
   AdminUsersQuerySchema,
   BroadcastMailSchema,
@@ -35,6 +37,7 @@ import {
   UpdateGeneralSettingSchema,
   UpdateMenuItemSchema,
   UpdateOrderStatusSchema,
+  UpdateStoreContentSchema,
   PrintOrdersQuerySchema,
   UpdateShipmentSchema,
   UpdatePaymentGatewaySchema,
@@ -46,9 +49,11 @@ import {
   UpdateUserStatusSchema,
 } from "@ecommerce/shared-types";
 import { AdminController as C } from "../controllers/admin.controller";
+import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
 import { validate } from "../middlewares/validate";
+import { asyncHandler } from "../utils/errors";
 
 const router = Router();
 
@@ -77,6 +82,7 @@ router.get("/dashboard", C.getDashboard);
 router.get("/users", validate({ query: AdminUsersQuerySchema }), C.getUsers);
 router.post("/users", validate({ body: CreateUserSchema }), C.createUser);
 router.put("/users/:id/status", validate({ ...id, body: UpdateUserStatusSchema }), C.updateUserStatus);
+router.post("/users/:id/reset-link", validate(id), asyncHandler(AuthController.createResetLink));
 
 // 3. Hero Sliders
 resource("/sliders", { list: C.getSliders, create: C.createSlider, update: C.updateSlider, remove: C.deleteSlider }, CreateSliderSchema, UpdateSliderSchema);
@@ -90,6 +96,8 @@ resource("/child-categories", { list: C.getChildCategories, create: C.createChil
 resource("/brands", { list: C.getBrands, create: C.createBrand, update: C.updateBrand, remove: C.deleteBrand }, CreateBrandSchema, UpdateBrandSchema);
 
 // 6. Products
+// Registered first, so the list accepts search and paging.
+router.get("/products", validate({ query: AdminListQuerySchema }), C.getProducts);
 resource("/products", { list: C.getProducts, create: C.createProduct, update: C.updateProduct, remove: C.deleteProduct }, CreateProductAdminSchema, UpdateProductAdminSchema);
 
 // 7. Product reviews moderation
@@ -106,6 +114,7 @@ router.put("/orders/:id/status", validate({ ...id, body: UpdateOrderStatusSchema
 router.get("/flash-sale", C.getFlashSale);
 router.put("/flash-sale", validate({ body: UpdateFlashSaleSchema }), C.updateFlashSale);
 router.post("/flash-sale/products", validate({ body: AddFlashSaleProductSchema }), C.addFlashSaleProduct);
+router.put("/flash-sale/products/:id", validate({ ...id, body: UpdateFlashSaleProductSchema }), C.updateFlashSaleProduct);
 router.delete("/flash-sale/products/:id", validate(id), C.removeFlashSaleProduct);
 
 resource("/coupons", { list: C.getCoupons, create: C.createCoupon, update: C.updateCoupon, remove: C.deleteCoupon }, CreateCouponSchema, UpdateCouponSchema);
@@ -119,6 +128,8 @@ router.put("/advertisements", validate({ body: UpdateAdvertisementSchema }), C.u
 
 // 9b. Storefront menus and footer
 resource("/menu-items", { list: C.getMenuItems, create: C.createMenuItem, update: C.updateMenuItem, remove: C.deleteMenuItem }, CreateMenuItemSchema, UpdateMenuItemSchema);
+router.get("/content", C.getStoreContent);
+router.put("/content", validate({ body: UpdateStoreContentSchema }), C.updateStoreContent);
 router.get("/footer", C.getFooterSetting);
 router.put("/footer", validate({ body: UpdateFooterSettingSchema }), C.updateFooterSetting);
 

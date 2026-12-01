@@ -1,20 +1,15 @@
 import { prisma, Prisma, OrderStatus, PaymentStatus } from "@ecommerce/database";
 import { CheckoutInput, VerifyPaymentInput } from "@ecommerce/shared-types";
-import { env } from "../config/env";
 import { AppError } from "../utils/errors";
-import { Db, fromCents, priceOrder, toCents } from "./pricing.service";
+import { Db, fromCents, priceOrder, syncProductStock, toCents, wantedOptions } from "./pricing.service";
+import { assertPaymentMethod, gatewayTerms, getPaymentAvailability } from "./payment-methods";
 import { checkPincode } from "./pincode.service";
 import { createGatewayOrder, verifyPaymentSignature } from "./razorpay.service";
 
-/** How a store-currency amount converts to what Razorpay charges. */
 async function getGatewayTerms(storeCurrency: string) {
-  const setting = await prisma.razorpaySetting.findFirst();
-  const currency = setting?.currencyName || "INR";
-  if (currency === storeCurrency) return { currency, rate: 1 };
-  if (setting?.currencyRate && Number(setting.currencyRate) > 0) {
-    return { currency, rate: Number(setting.currencyRate) };
-  }
-  throw new AppError(503, "Online payment is not configured for this store currency. Please choose cash on delivery.");
+  const terms = gatewayTerms(await prisma.razorpaySetting.findFirst(), storeCurrency);
+  if (terms) return terms;
+  throw new AppError(503, "Online payment is not configured for this store currency. Please use another payment method or contact the store.");
 }
 
 const isInvoiceCollision = (err: unknown) =>
@@ -26,13 +21,17 @@ const isInvoiceCollision = (err: unknown) =>
 export async function restockOrder(tx: Db, orderId: string) {
   const order = await tx.order.findUnique({
     where: { id: orderId },
-    select: { coupon: true, orderProducts: { select: { productId: true, qty: true } } },
+    select: { coupon: true, orderProducts: { select: { productId: true, qty: true, variants: true } } },
   });
   if (!order) return;
 
   for (const line of order.orderProducts) {
     await tx.product.update({ where: { id: line.productId }, data: { qty: { increment: line.qty } } });
   }
+  for (const [id, qty] of wantedOptions(order.orderProducts)) {
+    await tx.productVariantItem.updateMany({ where: { id, stock: { not: null } }, data: { stock: { increment: qty } } });
+  }
+  for (const productId of new Set(order.orderProducts.map((l) => l.productId))) await syncProductStock(tx, productId);
   const code = (order.coupon as { code?: string } | null)?.code;
   if (code) {
     await tx.coupon.updateMany({ where: { code, totalUsed: { gt: 0 } }, data: { totalUsed: { decrement: 1 } } });
@@ -54,16 +53,15 @@ export class CheckoutService {
     // Kept on the order so a bill reprinted later still shows the rate that applied.
     const gstPercent = general?.gstin && Number(general.gstPercent) > 0 ? Number(general.gstPercent) : null;
 
-    // Fail early (before reserving stock) if online payment can't work.
-    if (input.paymentMethod === "RAZORPAY" && !env.razorpayEnabled) {
-      throw new AppError(503, "Online payment is not available right now. Please choose cash on delivery.");
-    }
+    // Fail early (before reserving stock) if the payment method can't be used.
+    const available = await getPaymentAvailability(prisma);
+    assertPaymentMethod(input.paymentMethod, available);
     const gateway = input.paymentMethod === "RAZORPAY" ? await getGatewayTerms(currencyName) : null;
 
     let order: Awaited<ReturnType<typeof CheckoutService.createOrderTx>> | null = null;
     for (let attempt = 0; attempt < 5 && !order; attempt++) {
       try {
-        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon, gstPercent);
+        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon, gstPercent, available.online);
       } catch (err) {
         if (!isInvoiceCollision(err) || attempt === 4) throw err;
       }
@@ -91,8 +89,12 @@ export class CheckoutService {
       };
     } catch (err) {
       await prisma.$transaction(async (tx) => {
-        await tx.order.update({ where: { id: order!.id }, data: { orderStatus: OrderStatus.CANCELED } });
-        await restockOrder(tx, order!.id);
+        // Skipped when someone cancelled it meanwhile, so the stock is only put back once.
+        const res = await tx.order.updateMany({
+          where: { id: order!.id, orderStatus: { not: OrderStatus.CANCELED }, paymentStatus: PaymentStatus.UNPAID },
+          data: { orderStatus: OrderStatus.CANCELED },
+        });
+        if (res.count === 1) await restockOrder(tx, order!.id);
       });
       throw err;
     }
@@ -104,7 +106,8 @@ export class CheckoutService {
     address: { name: string; email: string; phone: string; country: string; state: string; city: string; zipCode: string; address: string; addressType: string },
     currencyName: string,
     currencyIcon: string,
-    gstPercent: number | null
+    gstPercent: number | null,
+    onlineAvailable: boolean
   ) {
     return prisma.$transaction(async (tx) => {
       const priced = await priceOrder(tx, {
@@ -122,7 +125,9 @@ export class CheckoutService {
       if (area.configured) {
         if (!area.serviceable) throw AppError.badRequest(`Sorry, we do not deliver to pincode ${address.zipCode} yet`);
         if (input.paymentMethod === "COD" && !area.codAvailable) {
-          throw AppError.badRequest("Cash on delivery is not available for this pincode. Please pay online.");
+          throw AppError.badRequest(
+            `Cash on delivery is not available for this pincode. Please ${onlineAvailable ? "pay online" : "choose a different address"}.`
+          );
         }
       }
 
@@ -138,6 +143,12 @@ export class CheckoutService {
           data: { qty: { decrement: qty } },
         });
         if (res.count !== 1) throw AppError.conflict(`"${name}" is no longer available in the requested quantity`);
+      }
+      for (const [id, qty] of wantedOptions(priced.lines)) {
+        const res = await tx.productVariantItem.updateMany({ where: { id, stock: { gte: qty } }, data: { stock: { decrement: qty } } });
+        if (res.count === 1) continue;
+        const option = await tx.productVariantItem.findUnique({ where: { id }, select: { name: true, stock: true, variant: { select: { name: true } } } });
+        if (!option || option.stock !== null) throw AppError.conflict(`${option ? `${option.variant.name} ${option.name}` : "An option in your cart"} is no longer available in the requested quantity`);
       }
 
       if (priced.coupon) {
@@ -251,7 +262,10 @@ export class CheckoutService {
           },
         });
       }
-      return tx.order.findUniqueOrThrow({ where: { id: order.id } });
+      const current = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+      // Lost the race: fine if another request confirmed it, not if the order was cancelled meanwhile.
+      if (current.paymentStatus !== PaymentStatus.PAID) throw AppError.conflict("This order was cancelled");
+      return current;
     });
   }
 

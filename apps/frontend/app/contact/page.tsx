@@ -1,20 +1,21 @@
 import { Clock, Gem, Mail, MapPin, Phone } from "lucide-react";
 import { ContactForm } from "@/components/contact/ContactForm";
+import { getStoreInfo } from "@/lib/storeContent";
 
 export const metadata = {
   title: "Contact",
   description: "Get in touch with the Sawariya Jewels concierge for consultations and order support.",
 };
 
-/** Store details shown beside the form. Keep in sync with the real business details. */
-const details = [
-  { icon: MapPin, title: "Jaipur Atelier & Vault", text: "42, Johari Palace, Near City Palace, Jaipur, Rajasthan 302001" },
-  { icon: Phone, title: "Concierge Line", text: "+91 (0141) 256-8800 / +91 98290 12345" },
-  { icon: Mail, title: "Direct Correspondence", text: "concierge@sawariyajewels.com" },
-  { icon: Clock, title: "Salon Viewing Hours", text: "Monday – Saturday: 10:30 AM – 8:00 PM IST" },
-];
-
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { content, contact } = await getStoreInfo();
+  // Address and hours: Admin → Store content. Phone and email: Admin → Settings.
+  const details = [
+    { icon: MapPin, title: "Visit us", text: content.contact.address, href: /^https?:\/\//i.test(contact.mapUrl ?? "") ? contact.mapUrl : null },
+    { icon: Phone, title: "Phone", text: contact.phone, href: contact.phone && `tel:${contact.phone.replace(/[^+\d]/g, "")}` },
+    { icon: Mail, title: "Email", text: contact.email, href: contact.email && `mailto:${contact.email}` },
+    { icon: Clock, title: "Opening hours", text: content.contact.hours, href: null },
+  ].filter((d) => d.text);
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl space-y-3 text-center">
@@ -30,12 +31,20 @@ export default function ContactPage() {
           <h2 className="font-serif text-xl font-bold tracking-tight">Visit Our Salon</h2>
           <p className="text-xs leading-relaxed text-white/70">Schedule a private appointment to experience the collection in person.</p>
           <ul className="space-y-4 pt-2 text-xs">
-            {details.map(({ icon: Icon, title, text }) => (
+            {details.map(({ icon: Icon, title, text, href }) => (
               <li key={title} className="flex items-start gap-3">
                 <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
                 <div>
                   <h3 className="font-bold text-white">{title}</h3>
-                  <p className="text-white/60">{text}</p>
+                  <p className="whitespace-pre-line text-white/60">
+                    {href ? (
+                      <a href={href} className="underline-offset-2 hover:text-gold hover:underline" {...(href.startsWith("http") && { target: "_blank", rel: "noopener noreferrer" })}>
+                        {text}
+                      </a>
+                    ) : (
+                      text
+                    )}
+                  </p>
                 </div>
               </li>
             ))}

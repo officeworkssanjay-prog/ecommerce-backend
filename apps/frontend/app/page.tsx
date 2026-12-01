@@ -12,6 +12,7 @@ import { MostLoved } from "@/components/home/MostLoved";
 import { FestiveSale } from "@/components/home/FestiveSale";
 import { BrandStory } from "@/components/home/BrandStory";
 import { BridalBanner, InstagramStrip, Testimonials } from "@/components/home/SocialSections";
+import { PromoBanner } from "@/components/PromoBanner";
 import type { HomeData } from "@/components/home/types";
 
 export default function HomePage() {
@@ -28,6 +29,7 @@ export default function HomePage() {
           <HeroCarousel sliders={data.sliders} />
           <TrustStrip />
           <CategoryGrid categories={data.categories} />
+          <PromoBanner slot="homepage_banner_section_one" />
           <CuratedGrid />
           <Occasions />
           <MostLoved products={data.bestSellers?.length ? data.bestSellers : data.featuredProducts} />

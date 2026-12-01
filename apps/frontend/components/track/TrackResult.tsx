@@ -4,6 +4,7 @@ import { formatDate, formatMoney, humanize } from "@/lib/format";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { OrderTimeline } from "@/components/account/OrderTimeline";
+import { CourierInfo } from "@/components/order/CourierInfo";
 import type { TrackedOrder } from "./trackTypes";
 
 export const TrackResult = forwardRef<HTMLDivElement, { order: TrackedOrder }>(function TrackResult({ order }, ref) {
@@ -18,6 +19,8 @@ export const TrackResult = forwardRef<HTMLDivElement, { order: TrackedOrder }>(f
           <Badge tone={order.paymentStatus === "PAID" ? "success" : "neutral"}>{humanize(order.paymentStatus)}</Badge>
         </div>
       </div>
+
+      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="track-progress" className="rounded-sm border border-sand bg-white p-6 shadow-card">

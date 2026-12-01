@@ -60,6 +60,7 @@ model User {
   githubId         String?         @unique
   facebookId       String?         @unique
   twitterId        String?         @unique
+  tokenVersion     Int             @default(0) // Raised when the password changes; older sessions stop working
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -70,9 +71,24 @@ model User {
   blogComments     BlogComment[]
   sentMessages     Chat[]          @relation("SentMessages")
   receivedMessages Chat[]          @relation("ReceivedMessages")
+  passwordResets   PasswordReset[]
 
   @@index([email])
   @@index([role])
+}
+
+/// One-time password reset links. Only a hash of the token is stored.
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model UserAddress {
@@ -226,6 +242,7 @@ model ProductVariantItem {
   name             String         // e.g., "Small", "Red"
   price            Decimal @default(0) @db.Decimal(12, 2) // Extra modifier cost added to base price
   isDefault        Boolean        @default(false)
+  stock            Int?           // Pieces of this value; empty = only the product's stock counts
   status           Boolean        @default(true)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -425,6 +442,7 @@ model FlashSaleProduct {
   id          String    @id @default(uuid())
   flashSaleId String
   productId   String
+  salePrice   Decimal?  @db.Decimal(12, 2) // Price while the sale runs; empty = the product's own price
   showAtHome  Boolean   @default(false)
   status      Boolean   @default(true)
   createdAt   DateTime  @default(now())
@@ -644,6 +662,12 @@ model MenuItem {
 }
 
 /// Single row (id "main"): everything in the footer that is not a link column.
+model StoreContent {
+  id        String   @id @default("main")
+  data      Json     // Sections of StoreContentSchema (shared-types) the admin has changed
+  updatedAt DateTime @updatedAt
+}
+
 model FooterSetting {
   id              String   @id @default("main")
   brandName       String

@@ -30,7 +30,8 @@ function RazorpayCard({ value, keysConfigured, onSaved }: { value: Gateways["raz
     formState: { errors, isSubmitting },
   } = useForm<RzIn, unknown, RzOut>({
     resolver: zodResolver(RazorpaySettings),
-    defaultValues: { status: value?.status ?? false, countryName: value?.countryName ?? "", currencyName: value?.currencyName ?? "INR", currencyRate: value?.currencyRate ?? 1 },
+    // No saved row means the method was never switched off, so it is on.
+    defaultValues: { status: value?.status ?? true, countryName: value?.countryName ?? "", currencyName: value?.currencyName ?? "INR", currencyRate: value?.currencyRate ?? 1 },
   });
 
   const submit = handleSubmit(async (settings) => {
@@ -76,7 +77,7 @@ function CodCard({ value, onSaved }: { value: Gateways["cod"]; onSaved: () => vo
   const { toast } = useFeedback();
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const { register, handleSubmit } = useForm<{ status: boolean }>({ defaultValues: { status: value?.status ?? false } });
+  const { register, handleSubmit } = useForm<{ status: boolean }>({ defaultValues: { status: value?.status ?? true } });
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);

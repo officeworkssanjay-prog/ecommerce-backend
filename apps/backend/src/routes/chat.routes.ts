@@ -3,6 +3,7 @@ import { ChatReceiverParamSchema, ChatSendSchema } from "@ecommerce/shared-types
 import { ChatController } from "../controllers/chat.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { createLimiter } from "../middlewares/rate-limit";
+import { requireAdmin } from "../middlewares/role.middleware";
 import { validate } from "../middlewares/validate";
 import { asyncHandler } from "../utils/errors";
 
@@ -15,6 +16,7 @@ const sendLimiter = createLimiter(1, 20, "You are sending messages too quickly. 
 
 router.get("/support-agent", asyncHandler(ChatController.getSupportAgent));
 router.get("/conversations", asyncHandler(ChatController.getConversations));
+router.get("/unread-count", requireAdmin, asyncHandler(ChatController.getUnreadCount));
 router.get("/messages/:receiverId", validate({ params: ChatReceiverParamSchema }), asyncHandler(ChatController.getMessages));
 router.post("/send", sendLimiter, validate({ body: ChatSendSchema }), asyncHandler(ChatController.sendMessage));
 

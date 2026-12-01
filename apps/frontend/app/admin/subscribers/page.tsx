@@ -56,7 +56,7 @@ export default function SubscribersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Subscribers" description={data ? `${data.length} subscribers, ${verified} verified.` : "Newsletter sign-ups."} />
-      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable columns={columns} rows={data} loading={loading} emptyTitle="No subscribers yet" />}
+      {error ? <ErrorState message={message} onRetry={reload} /> : <DataTable columns={columns} rows={data} searchLabel="Search emails" searchText={(s) => s.email} loading={loading} emptyTitle="No subscribers yet" />}
 
       <section aria-labelledby="broadcast" className="rounded-lg border border-sand bg-white p-5">
         <h2 id="broadcast" className="font-serif text-lg text-ink">

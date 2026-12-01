@@ -1,6 +1,16 @@
 import { NextFunction, Request, RequestHandler, Response } from "express";
 
 /** Operational error that maps cleanly to an HTTP response. */
+/**
+ * A row could not be deleted because other rows point at it. PostgreSQL 18 reports RESTRICT violations
+ * as SQLSTATE 23001, which Prisma 5 does not map to P2003 and throws as an unknown request error.
+ */
+export function isForeignKeyError(err: unknown): boolean {
+  const e = err as { name?: string; code?: string; message?: string } | null;
+  if (e?.code === "P2003") return true;
+  return e?.name === "PrismaClientUnknownRequestError" && /\b23001\b/.test(e.message ?? "");
+}
+
 export class AppError extends Error {
   constructor(
     public readonly status: number,

@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/lib/types";
+import type { Order, OrderStatus } from "@/lib/types";
 
 export const ORDER_STATUSES: OrderStatus[] = [
   "PENDING",
@@ -23,3 +23,12 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   DELIVERED: [],
   CANCELED: [],
 };
+
+/** The online payment has not been received, so the order must not be shipped. */
+export const awaitsOnlinePayment = (o: Pick<Order, "paymentMethod" | "paymentStatus">) => o.paymentMethod !== "COD" && o.paymentStatus === "UNPAID";
+
+/** Statuses this order can move to now. Mirrors the server's checks in order-status.ts. */
+export function nextStatuses(o: Pick<Order, "orderStatus" | "paymentMethod" | "paymentStatus">): OrderStatus[] {
+  const all = ORDER_TRANSITIONS[o.orderStatus] ?? [];
+  return awaitsOnlinePayment(o) ? all.filter((s) => s === "CANCELED") : all;
+}

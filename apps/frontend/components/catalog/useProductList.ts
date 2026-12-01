@@ -8,6 +8,8 @@ export const PAGE_SIZE = 12;
 
 interface ProductsResponse {
   products: Product[];
+  /** Set when nothing matched and the results are for this corrected spelling. */
+  correctedSearch?: string | null;
   pagination: Pagination;
 }
 
@@ -18,6 +20,7 @@ interface Loaded {
   total: number;
   totalPages: number;
   error: string | null;
+  corrected?: string | null;
 }
 
 /** Accumulating ("load more") product list for a filter query string like `?category=bangles`. */
@@ -38,7 +41,7 @@ export function useProductList(baseQuery: string) {
     let cancelled = false;
     fetchPage(1)
       .then((d) => {
-        if (!cancelled) setState({ key: baseQuery, items: d.products, page: 1, total: d.pagination.total, totalPages: d.pagination.totalPages, error: null });
+        if (!cancelled) setState({ key: baseQuery, items: d.products, page: 1, total: d.pagination.total, totalPages: d.pagination.totalPages, error: null, corrected: d.correctedSearch });
       })
       .catch((err) => {
         if (!cancelled) setState({ key: baseQuery, items: [], page: 1, total: 0, totalPages: 0, error: errorMessage(err, "Could not load products.") });
@@ -77,6 +80,7 @@ export function useProductList(baseQuery: string) {
     total: state?.total ?? 0,
     hasMore: !!state && state.page < state.totalPages,
     error: current ? state.error : null,
+    corrected: current ? (state.corrected ?? null) : null,
     loading: !current,
     initial: state === null,
     moreBusy,

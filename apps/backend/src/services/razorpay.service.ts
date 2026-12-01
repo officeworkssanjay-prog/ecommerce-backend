@@ -7,7 +7,7 @@ let client: Razorpay | null = null;
 
 function getClient(): Razorpay {
   if (!env.razorpayEnabled) {
-    throw new AppError(503, "Online payment is not available right now. Please choose cash on delivery.");
+    throw new AppError(503, "Online payment is not available right now.");
   }
   client ||= new Razorpay({ key_id: env.RAZORPAY_KEY_ID, key_secret: env.RAZORPAY_KEY_SECRET });
   return client;
@@ -25,7 +25,7 @@ export async function createGatewayOrder(params: { amountMinor: number; currency
   } catch (err) {
     if (err instanceof AppError) throw err;
     console.error("Razorpay order creation failed:", err);
-    throw new AppError(502, "Could not start the online payment. Please try again or choose cash on delivery.");
+    throw new AppError(502, "Could not start the online payment. Please try again.");
   }
 }
 

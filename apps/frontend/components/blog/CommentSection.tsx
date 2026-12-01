@@ -25,7 +25,8 @@ export function CommentSection({ blogId, initial }: { blogId: string; initial: C
   const { user, loading } = useAuth();
   const { toast } = useFeedback();
   const pathname = usePathname();
-  const [comments, setComments] = useState<Comment[]>(initial);
+  const comments = initial;
+  const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -37,11 +38,13 @@ export function CommentSection({ blogId, initial }: { blogId: string; initial: C
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+    setNotice(null);
     try {
       const res = await api.post<Comment>(`/storefront/blogs/${blogId}/comments`, values);
-      setComments((prev) => [res.data, ...prev]);
+      const message = res.message || "Thank you! Your comment will appear after it is approved.";
       reset();
-      toast.success(res.message || "Comment posted");
+      setNotice(message);
+      toast.success(message);
     } catch (err) {
       setFormError(applyServerErrors(err, setError));
     }
@@ -74,6 +77,7 @@ export function CommentSection({ blogId, initial }: { blogId: string; initial: C
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink">Share your thoughts</h3>
           <Textarea label="Your comment" rows={3} error={errors.comment?.message} {...register("comment")} />
           <FormError message={formError} />
+          {notice && <p role="status" className="text-sm text-success">{notice}</p>}
           <Button type="submit" loading={isSubmitting}>
             Post Comment
           </Button>

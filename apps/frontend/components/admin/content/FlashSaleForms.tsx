@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { AddFlashSaleProductSchema, UpdateFlashSaleSchema } from "@ecommerce/shared-types";
+import { AddFlashSaleProductSchema, UpdateFlashSaleProductSchema, UpdateFlashSaleSchema } from "@ecommerce/shared-types";
 import { api } from "@/lib/api";
 import { applyServerErrors } from "@/lib/forms";
+import { formatMoney } from "@/lib/format";
 import type { FlashSale, Product } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, FormError, Input, Select } from "@/components/ui/Field";
@@ -70,13 +71,16 @@ export function AddProductModal({ flashSaleId, products, existing, onClose, onSa
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<AddIn, unknown, AddOut>({
     resolver: zodResolver(AddFlashSaleProductSchema),
-    defaultValues: { flashSaleId, productId: "", showAtHome: false },
+    defaultValues: { flashSaleId, productId: "", salePrice: "", showAtHome: false },
   });
+  const productId = useWatch({ control, name: "productId" });
+  const chosen = products.find((p) => p.id === productId);
   const available = products.filter((p) => !existing.includes(p.id));
 
   const submit = handleSubmit(async (values) => {
@@ -118,6 +122,70 @@ export function AddProductModal({ flashSaleId, products, existing, onClose, onSa
             </option>
           ))}
         </Select>
+        <Input
+          label="Sale price"
+          type="number"
+          step="0.01"
+          min="0"
+          hint={`${chosen ? `Regular price ${formatMoney(chosen.price)}. ` : ""}${SALE_PRICE_HINT}`}
+          error={errors.salePrice?.message}
+          {...register("salePrice")}
+        />
+        <Checkbox label="Show on the home page" {...register("showAtHome")} />
+      </form>
+    </Modal>
+  );
+}
+
+const SALE_PRICE_HINT = "Charged while the sale runs. Leave empty to keep the product's own price.";
+
+type EditIn = z.input<typeof UpdateFlashSaleProductSchema>;
+type EditOut = z.output<typeof UpdateFlashSaleProductSchema>;
+
+export function EditSaleProductModal({ item, onClose, onSaved }: { item: FlashSale["products"][number]; onClose: () => void; onSaved: () => void }) {
+  const { toast } = useFeedback();
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<EditIn, unknown, EditOut>({
+    resolver: zodResolver(UpdateFlashSaleProductSchema),
+    defaultValues: { salePrice: item.salePrice ?? "", showAtHome: item.showAtHome },
+  });
+
+  const submit = handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await api.put(`/admin/flash-sale/products/${item.id}`, values);
+      toast.success("Flash sale price saved");
+      onSaved();
+    } catch (err) {
+      setFormError(applyServerErrors(err, setError));
+    }
+  });
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={item.product.name}
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="flash-edit-form" loading={isSubmitting}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form id="flash-edit-form" onSubmit={submit} noValidate className="grid gap-4">
+        <FormError message={formError} />
+        <Input label="Sale price" type="number" step="0.01" min="0" hint={`Regular price ${formatMoney(item.product.price)}. ${SALE_PRICE_HINT}`} error={errors.salePrice?.message} {...register("salePrice")} />
         <Checkbox label="Show on the home page" {...register("showAtHome")} />
       </form>
     </Modal>

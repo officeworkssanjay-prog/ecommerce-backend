@@ -1,12 +1,27 @@
 import { Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma, Prisma, OrderStatus, PaymentStatus, Role } from "@ecommerce/database";
+import type { ProductVariantInput } from "@ecommerce/shared-types";
+import { mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { changeOrderStatus } from "../services/order-status";
-import { AppError, asyncHandler } from "../utils/errors";
+import { syncProductStock } from "../services/pricing.service";
+import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
 const MAX_ROWS = 500;
+const PAGE_SIZE = 25;
+
+/** One page of an admin list when `page` is asked for, otherwise the newest rows. */
+async function listRows(res: Response, page: number | undefined, count: () => Promise<number>, find: (range: { skip: number; take: number }) => Promise<unknown[]>) {
+  if (!page) return res.json({ success: true, data: await find({ skip: 0, take: MAX_ROWS }) });
+  const total = await count();
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const current = Math.min(page, totalPages); // the last page may have become empty
+  const data = await find({ skip: (current - 1) * PAGE_SIZE, take: PAGE_SIZE });
+  return res.json({ success: true, data, pagination: { page: current, limit: PAGE_SIZE, total, totalPages } });
+}
+const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 const reply = (res: Response, message: string, data?: unknown, status = 200) =>
   res.status(status).json({ success: true, message, ...(data !== undefined && { data }) });
 
@@ -30,6 +45,8 @@ interface CrudOptions {
   parents?: { field: string; model: () => any; label: string }[];
   /** Cross-field rules / transformations. `existing` is set on update. */
   prepare?: (data: any, existing?: any) => any | Promise<any>;
+  /** Writes the row and its child rows (default: a plain create / update). `id` is set on update. */
+  save?: (data: any, id?: string) => Promise<unknown>;
 }
 
 function crud(opts: CrudOptions) {
@@ -55,7 +72,7 @@ function crud(opts: CrudOptions) {
         data.slug = await uniqueSlug(data[opts.slugFrom], async (s) => Boolean(await opts.model().findUnique({ where: { slug: s }, select: { id: true } })));
       }
       if (opts.prepare) data = await opts.prepare(data);
-      const created = await opts.model().create({ data });
+      const created = await (opts.save ? opts.save(data) : opts.model().create({ data }));
       return reply(res, `${opts.label} created`, created, 201);
     }),
 
@@ -66,7 +83,7 @@ function crud(opts: CrudOptions) {
       let data = { ...req.body }; // slugs stay stable on rename so existing links keep working
       await checkParents(data);
       if (opts.prepare) data = await opts.prepare(data, existing);
-      const updated = await opts.model().update({ where: { id }, data });
+      const updated = await (opts.save ? opts.save(data, id) : opts.model().update({ where: { id }, data }));
       return reply(res, `${opts.label} updated`, updated);
     }),
 
@@ -74,7 +91,7 @@ function crud(opts: CrudOptions) {
       try {
         await opts.model().delete({ where: { id: req.params.id } });
       } catch (err) {
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") {
+        if (isForeignKeyError(err)) {
           throw AppError.conflict(`${opts.label} is in use and cannot be deleted. Disable it instead.`);
         }
         throw err;
@@ -85,6 +102,10 @@ function crud(opts: CrudOptions) {
 }
 
 const fieldError = (field: string, message: string) => AppError.badRequest(message, { [field]: [message] });
+
+function assertSalePrice(salePrice: number | null | undefined, price: Prisma.Decimal) {
+  if (salePrice != null && salePrice >= Number(price)) throw fieldError("salePrice", `Sale price must be lower than the regular price (${Number(price)})`);
+}
 
 const sliders = crud({ label: "Slider", model: () => prisma.slider, list: { orderBy: { serial: "asc" } } });
 
@@ -213,12 +234,118 @@ async function prepareProduct(data: any, existing?: any) {
   return data;
 }
 
+/** Photos and options have no position column: they are listed oldest first, so new rows get increasing timestamps. */
+const productRows = {
+  imageGallery: { select: { id: true, image: true }, orderBy: { createdAt: "asc" } },
+  variants: { include: { items: { orderBy: [{ createdAt: "asc" }, { name: "asc" }] } }, orderBy: [{ createdAt: "asc" }, { name: "asc" }] },
+} satisfies Prisma.ProductInclude;
+
+const increasingTimes = () => {
+  let next = Date.now();
+  return () => new Date(next++);
+};
+
+/** Replaces the extra photos, unless nothing changed. */
+async function saveGallery(tx: Prisma.TransactionClient, productId: string, gallery: string[]) {
+  const images = [...new Set(gallery)];
+  const current = await tx.productImageGallery.findMany({ where: { productId }, ...productRows.imageGallery });
+  if (current.length === images.length && current.every((row, i) => row.image === images[i])) return;
+
+  const createdAt = increasingTimes();
+  await tx.productImageGallery.deleteMany({ where: { productId } });
+  await tx.productImageGallery.createMany({ data: images.map((image) => ({ productId, image, createdAt: createdAt() })) });
+}
+
+/** Every group gets exactly one default, and it must be a value shoppers can see (when there is one). */
+function withDefault<T extends { isDefault: boolean; visible: boolean }>(items: T[]): T[] {
+  const pick = items.find((i) => i.isDefault && i.visible) ?? items.find((i) => i.visible) ?? items.find((i) => i.isDefault) ?? items[0];
+  return items.map((i) => ({ ...i, isDefault: i === pick }));
+}
+
+/** Takes the row with this id off the list, so one id cannot be used twice. */
+function claimRow<T>(rows: Map<string, T>, id: string | undefined, field: string): T | undefined {
+  if (!id) return undefined;
+  const row = rows.get(id);
+  if (!row) throw fieldError(field, "This option is no longer part of the product. Reload the page and try again");
+  rows.delete(id);
+  return row;
+}
+
+/** Stock can be counted for one option only (sizes or colours, not their combinations), and then for each of its values. */
+function assertOptionStock(groups: { visible: boolean; stock: number | null }[][]) {
+  const counted = groups.flatMap((items, g) => (items.some((i) => i.stock !== null) ? [g] : []));
+  if (counted.length > 1) throw fieldError(`variants.${counted[1]}.items.0.stock`, "Stock can be counted for one option only");
+  for (const g of counted) {
+    const missing = groups[g].findIndex((i) => i.visible && i.stock === null);
+    if (missing >= 0) throw fieldError(`variants.${g}.items.${missing}.stock`, "Enter the stock of every value, or leave all empty");
+  }
+}
+
+/**
+ * Makes the option groups match the submitted list. Rows sent with an id keep it (carts refer to value ids)
+ * and their status; rows left out are deleted.
+ */
+async function saveVariants(tx: Prisma.TransactionClient, productId: string, variants: ProductVariantInput[]) {
+  const current = await tx.productVariant.findMany({ where: { productId }, include: { items: true } });
+  const groupsLeft = new Map(current.map((g) => [g.id, g]));
+
+  const groups = variants.map(({ id, name, items }, g) => {
+    const group = claimRow(groupsLeft, id, `variants.${g}.id`);
+    const itemsLeft = new Map((group?.items ?? []).map((i) => [i.id, i]));
+    const rows = items.map((item, i) => {
+      const row = claimRow(itemsLeft, item.id, `variants.${g}.items.${i}.id`);
+      return { row, name: item.name, price: item.price, isDefault: item.isDefault, visible: row?.status ?? true, stock: item.stock === undefined ? (row?.stock ?? null) : item.stock };
+    });
+    return { group, name, items: withDefault(rows), removed: [...itemsLeft.keys()] };
+  });
+
+  assertOptionStock(groups.map((g) => g.items));
+
+  const createdAt = increasingTimes();
+  await tx.productVariant.deleteMany({ where: { id: { in: [...groupsLeft.keys()] } } });
+  for (const { group, name, items, removed } of groups) {
+    const groupId = group?.id ?? (await tx.productVariant.create({ data: { productId, name, createdAt: createdAt() } })).id;
+    if (group && group.name !== name) await tx.productVariant.update({ where: { id: groupId }, data: { name } });
+    if (removed.length) await tx.productVariantItem.deleteMany({ where: { id: { in: removed } } });
+
+    for (const { row, name, price, isDefault, stock } of items) {
+      if (!row || (row.name === name && Number(row.price) === price && row.isDefault === isDefault && row.stock === stock)) continue;
+      await tx.productVariantItem.update({ where: { id: row.id }, data: { name, price, isDefault, stock } });
+    }
+    const added = items.filter((i) => !i.row);
+    if (added.length) {
+      await tx.productVariantItem.createMany({
+        data: added.map(({ name, price, isDefault, stock }) => ({ productVariantId: groupId, name, price, isDefault, stock, createdAt: createdAt() })),
+      });
+    }
+  }
+}
+
+/** Writes the product with its photos and options together. `gallery` / `variants` left out = unchanged. */
+function saveProduct({ gallery, variants, ...data }: any, id?: string) {
+  return prisma.$transaction(
+    async (tx) => {
+      // Locked first, so two saves of one product cannot interleave.
+      if (id) await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${id} FOR UPDATE`;
+      const product = id ? await tx.product.update({ where: { id }, data }) : await tx.product.create({ data });
+      if (gallery) await saveGallery(tx, product.id, gallery);
+      if (variants) await saveVariants(tx, product.id, variants);
+      await syncProductStock(tx, product.id);
+      return tx.product.findUniqueOrThrow({ where: { id: product.id }, include: productRows });
+    },
+    { timeout: 20_000 }
+  );
+}
+
+const productListInclude = { category: { select: { name: true } }, ...productRows };
+
 const products = crud({
   label: "Product",
   model: () => prisma.product,
   slugFrom: "name",
-  list: { include: { category: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
+  list: { include: productListInclude, orderBy: { createdAt: "desc" } },
   prepare: prepareProduct,
+  save: saveProduct,
 });
 
 // ---------------------------------------------------------------------------
@@ -241,14 +368,32 @@ export class AdminController {
 
   // ----- Orders -----
   static getOrders = asyncHandler(async (req, res) => {
-    const { status } = req.query as { status?: OrderStatus };
-    const orders = await prisma.order.findMany({
-      where: status ? { orderStatus: status } : {},
-      include: { user: { select: { name: true, email: true } }, orderProducts: true, transaction: true },
-      orderBy: { createdAt: "desc" },
-      take: MAX_ROWS,
-    });
-    return res.json({ success: true, data: orders });
+    const { status, q, page } = req.query as { status?: OrderStatus; q?: string; page?: number };
+    const invoiceId = /^#?\d{1,9}$/.test(q ?? "") ? Number(q!.replace("#", "")) : undefined;
+    const where: Prisma.OrderWhereInput = {
+      ...(status && { orderStatus: status }),
+      ...(q && {
+        OR: [
+          ...(invoiceId !== undefined ? [{ invoiceId }] : []),
+          { user: { OR: [{ name: contains(q) }, { email: contains(q) }] } },
+          { orderAddress: { path: ["name"], string_contains: q } },
+          { orderAddress: { path: ["phone"], string_contains: q } },
+          { trackingNumber: contains(q) },
+        ],
+      }),
+    };
+    return listRows(
+      res,
+      page,
+      () => prisma.order.count({ where }),
+      (range) =>
+        prisma.order.findMany({
+          where,
+          include: { user: { select: { name: true, email: true } }, orderProducts: true, transaction: true },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          ...range,
+        })
+    );
   });
 
   static updateOrderStatus = asyncHandler(async (req, res) => {
@@ -283,14 +428,24 @@ export class AdminController {
 
   // ----- Users -----
   static getUsers = asyncHandler(async (req, res) => {
-    const { role, status } = req.query as { role?: Role; status?: "true" | "false" };
-    const users = await prisma.user.findMany({
-      where: { ...(role && { role }), ...(status && { status: status === "true" }) },
-      select: { id: true, name: true, email: true, role: true, status: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-      take: MAX_ROWS,
-    });
-    return res.json({ success: true, data: users });
+    const { role, status, q, page } = req.query as { role?: Role; status?: "true" | "false"; q?: string; page?: number };
+    const where: Prisma.UserWhereInput = {
+      ...(role && { role }),
+      ...(status && { status: status === "true" }),
+      ...(q && { OR: [{ name: contains(q) }, { email: contains(q) }, { phone: contains(q) }] }),
+    };
+    return listRows(
+      res,
+      page,
+      () => prisma.user.count({ where }),
+      (range) =>
+        prisma.user.findMany({
+          where,
+          select: { id: true, name: true, email: true, phone: true, role: true, status: true, createdAt: true },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          ...range,
+        })
+    );
   });
 
   static updateUserStatus = asyncHandler(async (req, res) => {
@@ -353,7 +508,16 @@ export class AdminController {
   static updateBrand = brands.update;
   static deleteBrand = brands.remove;
 
-  static getProducts = products.list;
+  static getProducts = asyncHandler(async (req, res) => {
+    const { q, page } = req.query as { q?: string; page?: number };
+    const where: Prisma.ProductWhereInput = q ? { OR: [{ name: contains(q) }, { sku: contains(q) }, { category: { name: contains(q) } }] } : {};
+    return listRows(
+      res,
+      page,
+      () => prisma.product.count({ where }),
+      (range) => prisma.product.findMany({ where, include: productListInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }], ...range })
+    );
+  });
   static createProduct = products.create;
   static updateProduct = products.update;
   static deleteProduct = products.remove;
@@ -367,6 +531,23 @@ export class AdminController {
   static createMenuItem = menuItems.create;
   static updateMenuItem = menuItems.update;
   static deleteMenuItem = menuItems.remove;
+
+  static getStoreContent = asyncHandler(async (_req, res) => {
+    const row = await prisma.storeContent.findUnique({ where: { id: "main" } });
+    return res.json({ success: true, data: mergeStoreContent(row?.data) });
+  });
+
+  static updateStoreContent = asyncHandler(async (req, res) => {
+    const data = await prisma.$transaction(async (tx) => {
+      // Two admins saving different sections must not undo each other.
+      await tx.$executeRaw`INSERT INTO "StoreContent" ("id", "data", "updatedAt") VALUES ('main', '{}', NOW()) ON CONFLICT ("id") DO NOTHING`;
+      const [row] = await tx.$queryRaw<{ data: Prisma.JsonObject }[]>`SELECT "data" FROM "StoreContent" WHERE "id" = 'main' FOR UPDATE`;
+      const next = { ...row.data, ...req.body };
+      await tx.storeContent.update({ where: { id: "main" }, data: { data: next } });
+      return next;
+    });
+    return reply(res, "Store content saved", mergeStoreContent(data));
+  });
 
   static getFooterSetting = asyncHandler(async (_req, res) => {
     return res.json({ success: true, data: await prisma.footerSetting.findUnique({ where: { id: "main" } }) });
@@ -424,7 +605,7 @@ export class AdminController {
   // ----- Flash sale -----
   static getFlashSale = asyncHandler(async (_req, res) => {
     const flashSale = await prisma.flashSale.findFirst({
-      include: { products: { include: { product: { select: { id: true, name: true, price: true, thumbImage: true } } } } },
+      include: { products: { include: { product: { select: { id: true, name: true, price: true, thumbImage: true, status: true } } }, orderBy: { createdAt: "asc" } } },
     });
     return res.json({ success: true, data: flashSale });
   });
@@ -443,17 +624,28 @@ export class AdminController {
   });
 
   static addFlashSaleProduct = asyncHandler(async (req, res) => {
-    const { flashSaleId, productId, showAtHome } = req.body as { flashSaleId: string; productId: string; showAtHome: boolean };
+    const { flashSaleId, productId, salePrice, showAtHome } = req.body as { flashSaleId: string; productId: string; salePrice?: number | null; showAtHome: boolean };
     if (!(await prisma.flashSale.findUnique({ where: { id: flashSaleId }, select: { id: true } }))) throw fieldError("flashSaleId", "Flash sale not found");
-    if (!(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) throw fieldError("productId", "Product not found");
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { price: true } });
+    if (!product) throw fieldError("productId", "Product not found");
+    assertSalePrice(salePrice, product.price);
 
     try {
-      const item = await prisma.flashSaleProduct.create({ data: { flashSaleId, productId, showAtHome, status: true } });
+      const item = await prisma.flashSaleProduct.create({ data: { flashSaleId, productId, salePrice, showAtHome, status: true } });
       return reply(res, "Product added to flash sale", item, 201);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw AppError.conflict("This product is already in the flash sale");
       throw err;
     }
+  });
+
+  static updateFlashSaleProduct = asyncHandler(async (req, res) => {
+    const { salePrice, showAtHome } = req.body as { salePrice?: number | null; showAtHome?: boolean };
+    const item = await prisma.flashSaleProduct.findUnique({ where: { id: req.params.id }, select: { product: { select: { price: true } } } });
+    if (!item) throw AppError.notFound("This product is not in the flash sale");
+    assertSalePrice(salePrice, item.product.price);
+    const updated = await prisma.flashSaleProduct.update({ where: { id: req.params.id }, data: { salePrice, showAtHome } });
+    return reply(res, "Flash sale price saved", updated);
   });
 
   static removeFlashSaleProduct = asyncHandler(async (req, res) => {

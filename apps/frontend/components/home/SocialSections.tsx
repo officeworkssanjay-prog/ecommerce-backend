@@ -1,12 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Star } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
 import { SectionHeading, sectionWidth } from "./SectionHeading";
-
-const testimonials = [
-  { name: "Aisha Khan", city: "Mumbai", avatar: "/images/figma/testimonial-1.png", quote: "The quality is exceptional and the designs feel truly heirloom. I wore the Swarnika necklace for my cousin's wedding and received so many compliments." },
-  { name: "Priya Nair", city: "Bangalore", avatar: "/images/figma/testimonial-2.png", quote: "The everyday collection is perfect for work. The pieces are light, elegant and affordable without compromising on quality." },
-  { name: "Riya Sharma", city: "Delhi", avatar: "/images/figma/testimonial-3.png", quote: "The bridal consultation was seamless. They helped me find the perfect maang tikka to match my lehenga without any pressure." },
-];
 
 export function BridalBanner() {
   return (
@@ -37,13 +34,15 @@ export function BridalBanner() {
 }
 
 export function Testimonials() {
+  const testimonials = useStore().content.testimonials.items;
+  if (testimonials.length === 0) return null;
   return (
     <section className="bg-white py-16 sm:py-20">
       <div className={sectionWidth}>
         <SectionHeading eyebrow="TESTIMONIALS" title="What they say" centered />
         <div className="grid gap-6 md:grid-cols-3">
-          {testimonials.map((t) => (
-            <figure key={t.name} className="flex flex-col rounded-2xl border border-sand p-7">
+          {testimonials.map((t, i) => (
+            <figure key={i} className="flex flex-col rounded-2xl border border-sand p-7">
               <div role="img" aria-label="5 out of 5 stars" className="flex gap-1">
                 {Array.from({ length: 5 }, (_, i) => (
                   <Star key={i} className="h-4 w-4 fill-gold text-gold" aria-hidden />
@@ -52,7 +51,7 @@ export function Testimonials() {
               <blockquote className="mt-4 flex-1 font-serif text-base italic leading-relaxed text-ink">&ldquo;{t.quote}&rdquo;</blockquote>
               <figcaption className="mt-6 flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.avatar} alt={`Photo of ${t.name}`} loading="lazy" className="h-11 w-11 rounded-full object-cover" />
+                {t.avatar && <img src={t.avatar} alt="" loading="lazy" className="h-11 w-11 rounded-full object-cover" />}
                 <div>
                   <p className="text-sm font-bold text-ink">{t.name}</p>
                   <p className="text-xs text-ink/60">{t.city}</p>
@@ -66,20 +65,31 @@ export function Testimonials() {
   );
 }
 
-const instagram = ["insta-1", "insta-2", "insta-3", "insta-4"];
-
+/** Photos the admin chose; they open the store's Instagram page when one is set. */
 export function InstagramStrip() {
+  const { eyebrow, heading, items } = useStore().content.instagram;
+  const href = useStore().contact.instagramUrl;
+  if (items.length === 0) return null;
   return (
     <section className="bg-cream py-16 sm:py-20">
       <div className={sectionWidth}>
-        <SectionHeading eyebrow="#SAWARIYAMOMENTS" title="Follow us" centered />
+        <SectionHeading eyebrow={eyebrow} title={heading} centered />
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {instagram.map((name, i) => (
-            <li key={name} className="aspect-square overflow-hidden rounded-2xl bg-parchment">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/images/figma/${name}.png`} alt={`Sawariya Jewels customer moment ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
-            </li>
-          ))}
+          {items.map(({ image }, i) => {
+            // eslint-disable-next-line @next/next/no-img-element
+            const photo = <img src={image} alt={`Customer moment ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />;
+            return (
+              <li key={i} className="aspect-square overflow-hidden rounded-2xl bg-parchment">
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open Instagram, photo ${i + 1}`} className="block h-full">
+                    {photo}
+                  </a>
+                ) : (
+                  photo
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

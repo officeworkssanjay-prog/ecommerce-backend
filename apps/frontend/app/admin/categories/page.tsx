@@ -128,11 +128,11 @@ export default function AdminCategoriesPage() {
         {state.message && !state.data ? (
           <ErrorState message={state.message} onRetry={state.reload} />
         ) : kind === "category" ? (
-          <DataTable columns={categoryColumns} rows={cats.data} loading={cats.loading && !cats.data} emptyTitle="No categories yet" />
+          <DataTable key="category" searchLabel="Search categories" searchText={(c) => c.name} columns={categoryColumns} rows={cats.data} loading={cats.loading && !cats.data} emptyTitle="No categories yet" />
         ) : kind === "sub" ? (
-          <DataTable columns={subColumns} rows={subs.data} loading={subs.loading && !subs.data} emptyTitle="No sub-categories yet" />
+          <DataTable key="sub" searchLabel="Search sub-categories" searchText={(c) => c.name} columns={subColumns} rows={subs.data} loading={subs.loading && !subs.data} emptyTitle="No sub-categories yet" />
         ) : (
-          <DataTable columns={childColumns} rows={children.data} loading={children.loading && !children.data} emptyTitle="No child categories yet" />
+          <DataTable key="child" searchLabel="Search child categories" searchText={(c) => c.name} columns={childColumns} rows={children.data} loading={children.loading && !children.data} emptyTitle="No child categories yet" />
         )}
       </div>
       <CategoryFormModal open={formOpen} kind={kind} record={editing} parents={parents} onClose={() => setFormOpen(false)} onSaved={reloadAll} />

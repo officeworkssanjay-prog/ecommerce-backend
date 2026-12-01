@@ -16,6 +16,10 @@ interface Options {
 
 export interface PricingState {
   pricing: PricingResult | null;
+  /** The payment method `pricing` was calculated for. */
+  pricedMethod?: "COD" | "RAZORPAY";
+  /** False while `pricing` still belongs to earlier inputs (a newer request is pending). */
+  current: boolean;
   /** True while a request is in flight. */
   loading: boolean;
   error: ApiError | null;
@@ -27,7 +31,7 @@ export interface PricingState {
 
 /** Asks the server to price the cart. Re-runs (debounced) whenever items, coupon or shipping change. */
 export function usePricing(items: ApiCartItem[], { couponCode, shippingRuleId, paymentMethod, giftWrap, enabled = true, debounceMs = 300 }: Options = {}): PricingState {
-  const [pricing, setPricing] = useState<PricingResult | null>(null);
+  const [pricing, setPricing] = useState<{ data: PricingResult; key: string; method?: "COD" | "RAZORPAY" } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [tick, setTick] = useState(0);
@@ -50,7 +54,7 @@ export function usePricing(items: ApiCartItem[], { couponCode, shippingRuleId, p
         })
         .then((res) => {
           if (id !== latest.current) return;
-          setPricing(res.data);
+          setPricing({ data: res.data, key, method: req.paymentMethod });
           setError(null);
         })
         .catch((err) => {
@@ -68,7 +72,9 @@ export function usePricing(items: ApiCartItem[], { couponCode, shippingRuleId, p
   const active = enabled && items.length > 0;
   const err = active ? error : null;
   return {
-    pricing: active ? pricing : null,
+    pricing: active && pricing ? pricing.data : null,
+    pricedMethod: pricing?.method,
+    current: active && pricing?.key === key,
     loading: active && loading,
     error: err,
     cartProblem: !!err && (err.status === 400 || err.status === 409),

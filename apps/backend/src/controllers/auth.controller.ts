@@ -2,8 +2,9 @@ import { CookieOptions, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma, Role } from "@ecommerce/database";
-import { LoginInput, RegisterInput } from "@ecommerce/shared-types";
+import { ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "@ecommerce/shared-types";
 import { env } from "../config/env";
+import { createResetLink, recordResetRequest, resetPassword } from "../services/password-reset.service";
 import { AppError } from "../utils/errors";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -15,8 +16,9 @@ const cookieOptions: CookieOptions = {
   path: "/",
 };
 
-function issueSession(res: Response, user: { id: string; email: string; role: string }) {
-  const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, env.JWT_SECRET, {
+/** Signs the user in on this response. `v` ties the session to the current password (see `authenticate`). */
+export function issueSession(res: Response, user: { id: string; email: string; role: string; tokenVersion: number }) {
+  const token = jwt.sign({ id: user.id, email: user.email, role: user.role, v: user.tokenVersion }, env.JWT_SECRET, {
     expiresIn: "7d",
   });
   res.cookie("auth_token", token, { ...cookieOptions, maxAge: SEVEN_DAYS_MS });
@@ -82,5 +84,34 @@ export class AuthController {
   static async logout(_req: Request, res: Response) {
     res.clearCookie("auth_token", cookieOptions);
     return res.json({ success: true, message: "Logged out successfully" });
+  }
+
+  /** Same answer, after the same single lookup, whether or not the account exists. */
+  static async forgotPassword(req: Request, res: Response) {
+    const { email } = req.body as ForgotPasswordInput;
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    if (user?.status) {
+      // Not awaited: the extra work must not show up in the response time.
+      recordResetRequest(user).catch((err) => console.error("Could not record password reset request:", err));
+    }
+
+    return res.json({
+      success: true,
+      message: "If an account exists for this email, our team will contact you with a link to set a new password.",
+    });
+  }
+
+  static async resetPassword(req: Request, res: Response) {
+    const { token, password } = req.body as ResetPasswordInput;
+    await resetPassword(token, password);
+    return res.json({ success: true, message: "Password updated. Please sign in with your new password." });
+  }
+
+  /** Admin only: the token is shown once, the web app turns it into a link. */
+  static async createResetLink(req: Request, res: Response) {
+    const data = await createResetLink(req.user!, req.params.id);
+    res.set("Cache-Control", "no-store");
+    return res.status(201).json({ success: true, message: "Reset link created", data });
   }
 }

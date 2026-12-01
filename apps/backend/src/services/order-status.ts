@@ -13,6 +13,10 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   CANCELED: [],
 };
 
+/** An online order whose money has not arrived must not be shipped; it can only be cancelled. */
+const awaitsOnlinePayment = (order: { paymentMethod: string; paymentStatus: PaymentStatus }) =>
+  order.paymentMethod !== "COD" && order.paymentStatus === "UNPAID";
+
 const label = (s: string) => s.toLowerCase().replace(/_/g, " ");
 
 export async function changeOrderStatus(
@@ -28,6 +32,9 @@ export async function changeOrderStatus(
     if (input.orderStatus && input.orderStatus !== order.orderStatus) {
       if (!ORDER_TRANSITIONS[order.orderStatus].includes(input.orderStatus)) {
         throw AppError.conflict(`An order that is ${label(order.orderStatus)} cannot be moved to ${label(input.orderStatus)}`);
+      }
+      if (awaitsOnlinePayment(order) && input.orderStatus !== "CANCELED") {
+        throw AppError.conflict("The online payment for this order has not been received, so it can only be cancelled");
       }
       data.orderStatus = input.orderStatus;
       // Cash is collected on delivery
@@ -48,8 +55,11 @@ export async function changeOrderStatus(
 
     if (Object.keys(data).length === 0) return order;
 
-    // Guarded write: fails if someone else changed the status meanwhile
-    const res = await tx.order.updateMany({ where: { id: orderId, orderStatus: order.orderStatus }, data });
+    // Guarded write: fails if someone else changed the status, or a payment arrived, meanwhile
+    const res = await tx.order.updateMany({
+      where: { id: orderId, orderStatus: order.orderStatus, paymentStatus: order.paymentStatus },
+      data,
+    });
     if (res.count !== 1) throw AppError.conflict("This order was just updated by someone else. Reload and try again.");
 
     if (data.orderStatus === "CANCELED") await restockOrder(tx, orderId);

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { NotifyMe } from "./NotifyMe";
 import { PincodeCheck } from "./PincodeCheck";
 import { SizeGuideModal } from "@/components/catalog/SizeGuideModal";
-import { activeVariants, discountPercent } from "@/components/catalog/pricing";
+import { activeVariants, discountPercent, inStock } from "@/components/catalog/pricing";
 import { cn } from "@/lib/cn";
 
 type Selection = NonNullable<CartItem["variants"]>;
@@ -34,7 +34,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
   const [selected, setSelected] = useState<Selection>(() =>
     Object.fromEntries(
       groups.map((g) => {
-        const pick = g.items.find((i) => i.isDefault) ?? g.items[0];
+        const pick = g.items.find((i) => i.isDefault && inStock(i)) ?? g.items.find(inStock) ?? g.items[0];
         return [g.name, { id: pick.id, name: pick.name, price: pick.price }];
       })
     )
@@ -50,8 +50,10 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
   const price = base + variantTotal;
   const regular = Number(product.price) + variantTotal;
   const off = discountPercent(product);
-  const soldOut = product.qty <= 0;
-  const maxQty = Math.max(1, Math.min(MAX_QTY, product.qty));
+  // Pieces left of what is selected: the smallest of the product's stock and the stock of each chosen value.
+  const left = Math.min(product.qty, ...groups.flatMap((g) => g.items.filter((i) => i.id === selected[g.name]?.id && i.stock != null).map((i) => i.stock as number)));
+  const soldOut = left <= 0;
+  const maxQty = Math.max(1, Math.min(MAX_QTY, left));
   // The size guide is a bangle-size chart, so it is offered for bangles only.
   const hasSizeGroup = product.category?.slug === "bangles" && groups.some((g) => /size/i.test(g.name));
 
@@ -94,7 +96,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
         {soldOut ? (
           <p className="pt-1 text-sm font-semibold text-danger">Sold out</p>
         ) : (
-          product.qty <= 5 && <p className="pt-1 text-sm font-medium text-gold-dark">Only {product.qty} left</p>
+          left <= 5 && <p className="pt-1 text-sm font-medium text-gold-dark">Only {left} left</p>
         )}
       </div>
 
@@ -115,13 +117,19 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
             <div className="flex flex-wrap gap-2">
               {g.items.map((item) => {
                 const active = selected[g.name]?.id === item.id;
+                const gone = !inStock(item);
                 return (
                   <button
                     key={item.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelected((prev) => ({ ...prev, [g.name]: { id: item.id, name: item.name, price: item.price } }))}
-                    className={cn("min-w-14 border px-4 py-2 text-sm transition-colors", active ? "border-gold bg-parchment font-semibold text-ink" : "border-sand bg-white text-ink/80 hover:border-gold")}
+                    disabled={gone}
+                    aria-label={gone ? `${item.name}, sold out` : undefined}
+                    onClick={() => {
+                      setSelected((prev) => ({ ...prev, [g.name]: { id: item.id, name: item.name, price: item.price } }));
+                      setQty((q) => Math.max(1, Math.min(q, product.qty, item.stock ?? q)));
+                    }}
+                    className={cn("min-w-14 border px-4 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:text-ink/35 disabled:line-through", active ? "border-gold bg-parchment font-semibold text-ink" : "border-sand bg-white text-ink/80 hover:border-gold")}
                   >
                     {item.name}
                     {item.price > 0 && <span className="text-xs text-ink/55"> (+{formatPrice(item.price)})</span>}
@@ -169,7 +177,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
           icon={<Heart className={cn("h-5 w-5", wishlisted && "fill-danger text-danger")} aria-hidden />}
         />
       </div>
-      {soldOut && <NotifyMe slug={product.slug} />}
+      {product.qty <= 0 && <NotifyMe slug={product.slug} />}
       <PincodeCheck />
       <p role="status" className="sr-only">
         {added ? `${product.name} added to your cart` : ""}

@@ -1,6 +1,7 @@
 import { Prisma } from "@ecommerce/database";
 import { CartItemInput } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
+import { activeSalePrices } from "./flash-sale.service";
 
 /** Works with both the global client and an interactive transaction client. */
 export type Db = Prisma.TransactionClient;
@@ -9,6 +10,20 @@ export type Db = Prisma.TransactionClient;
 export const toCents = (value: Prisma.Decimal | number | string | null | undefined): number =>
   Math.round(Number(value ?? 0) * 100);
 export const fromCents = (cents: number): number => cents / 100;
+
+interface OfferFields {
+  price: Prisma.Decimal;
+  offerPrice: Prisma.Decimal | null;
+  offerStartDate: Date | null;
+  offerEndDate: Date | null;
+}
+
+/** The price charged at `now`: the offer price while the offer runs, else the list price. */
+export function effectivePriceCents(p: OfferFields, now: Date): number {
+  const offerActive =
+    p.offerPrice !== null && (!p.offerStartDate || p.offerStartDate <= now) && (!p.offerEndDate || p.offerEndDate >= now);
+  return toCents(offerActive ? p.offerPrice : p.price);
+}
 
 export interface PricedLine {
   productId: string;
@@ -65,18 +80,16 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   const now = new Date();
+  const sale = await activeSalePrices(db, now);
 
+  const optionStock = new Map<string, { left: number; label: string }>();
   const lines = items.map((item): PricedLine => {
     const product = byId.get(item.productId);
     if (!product) {
       throw AppError.badRequest("One or more items in your cart are no longer available");
     }
 
-    const offerActive =
-      product.offerPrice !== null &&
-      (!product.offerStartDate || product.offerStartDate <= now) &&
-      (!product.offerEndDate || product.offerEndDate >= now);
-    const unitPriceCents = toCents(offerActive ? product.offerPrice : product.price);
+    const unitPriceCents = sale.get(product.id)?.cents ?? effectivePriceCents(product, now);
 
     // Resolve the selected option per variant group; fall back to the default option.
     const chosen: PricedLine["variants"] = {};
@@ -102,6 +115,10 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
       }
     }
 
+    for (const [group, option] of Object.entries(chosen)) {
+      const row = product.variants.flatMap((v) => v.items).find((o) => o.id === option.id);
+      if (row && row.stock !== null) optionStock.set(row.id, { left: row.stock, label: `${product.name} (${group}: ${option.name})` });
+    }
     const variantTotalCents = Object.values(chosen).reduce((sum, o) => sum + toCents(o.price), 0);
 
     return {
@@ -131,7 +148,31 @@ export async function priceCart(db: Db, items: CartItemInput[]): Promise<PricedL
     }
   }
 
+  for (const [optionId, qty] of wantedOptions(lines)) {
+    const stock = optionStock.get(optionId);
+    if (stock && stock.left < qty) {
+      throw AppError.conflict(stock.left <= 0 ? `"${stock.label}" is out of stock` : `Only ${stock.left} of "${stock.label}" left in stock`);
+    }
+  }
+
   return lines;
+}
+
+/** Pieces wanted per chosen option value. */
+export function wantedOptions(lines: { qty: number; variants?: unknown }[]): [string, number][] {
+  const wanted = new Map<string, number>();
+  for (const line of lines) {
+    for (const option of Object.values((line.variants ?? {}) as Record<string, { id?: string }>)) {
+      if (option?.id) wanted.set(option.id, (wanted.get(option.id) ?? 0) + line.qty);
+    }
+  }
+  return [...wanted].sort(([a], [b]) => a.localeCompare(b));
+}
+
+/** When stock is counted per value, the product's stock is the sum of its values. */
+export async function syncProductStock(db: Db, productId: string) {
+  const values = await db.productVariantItem.findMany({ where: { stock: { not: null }, status: true, variant: { productId, status: true } }, select: { stock: true } });
+  if (values.length) await db.product.update({ where: { id: productId }, data: { qty: values.reduce((sum, v) => sum + v.stock!, 0) } });
 }
 
 /** Validates a coupon for this cart and user. Throws AppError(400) with a reason when it can't be used. */

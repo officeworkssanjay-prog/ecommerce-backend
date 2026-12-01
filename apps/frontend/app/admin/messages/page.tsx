@@ -98,6 +98,8 @@ export default function AdminMessagesPage() {
       />
       <DataTable
         columns={columns}
+        searchLabel="Name, email, subject or text"
+        searchText={(m) => [m.name, m.email, m.subject, m.message].join(" ")}
         rows={inbox.data?.messages}
         loading={inbox.loading && !inbox.data}
         emptyTitle="No messages yet"

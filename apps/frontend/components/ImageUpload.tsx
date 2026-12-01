@@ -14,6 +14,8 @@ interface ImageUploadProps {
   value?: string | null;
   /** Called with the new URL after a successful upload, or null when removed. */
   onChange: (url: string | null) => void;
+  /** Told when an upload starts and ends, so a form can wait for it. */
+  onBusyChange?: (busy: boolean) => void;
   label?: string;
   error?: string;
   hint?: string;
@@ -21,7 +23,7 @@ interface ImageUploadProps {
 }
 
 /** Uploads to POST /upload (PNG, JPEG, WebP or GIF up to 5MB) and reports the stored URL. */
-export function ImageUpload({ value, onChange, label, error, hint = "PNG, JPEG, WebP or GIF, up to 5MB", className }: ImageUploadProps) {
+export function ImageUpload({ value, onChange, onBusyChange, label, error, hint = "PNG, JPEG, WebP or GIF, up to 5MB", className }: ImageUploadProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +36,7 @@ export function ImageUpload({ value, onChange, label, error, hint = "PNG, JPEG, 
     if (file.size > MAX_BYTES) return setLocalError("Image must be 5MB or smaller");
 
     setBusy(true);
+    onBusyChange?.(true);
     try {
       const form = new FormData();
       form.append("image", file);
@@ -44,6 +47,7 @@ export function ImageUpload({ value, onChange, label, error, hint = "PNG, JPEG, 
       setLocalError(errorMessage(err, "Upload failed. Please try again."));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
       if (input.current) input.current.value = "";
     }
   };

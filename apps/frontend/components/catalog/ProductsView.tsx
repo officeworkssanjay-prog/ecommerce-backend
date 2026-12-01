@@ -150,6 +150,11 @@ export function ProductsView() {
               </ul>
             )}
 
+            {list.corrected && (
+              <p role="status" className="mb-5 text-sm text-ink/70">
+                No results for “{values.search}”. Showing results for <strong className="text-ink">{list.corrected}</strong>.
+              </p>
+            )}
             {list.loading ? (
               <ProductGridSkeleton />
             ) : list.error && list.items.length === 0 ? (

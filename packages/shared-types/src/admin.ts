@@ -26,7 +26,15 @@ export const atLeastOne = <T extends z.ZodRawShape>(shape: z.ZodObject<T>) =>
   shape.partial().refine((o) => Object.values(o).some((v) => v !== undefined), { message: "Provide at least one field to update" });
 
 // ---------- orders & users ----------
+/** Optional paging and search for admin lists. Without `page` the newest rows are returned unpaged. */
+const listQuery = {
+  q: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).optional()),
+};
+export const AdminListQuerySchema = z.object(listQuery);
+
 export const AdminOrdersQuerySchema = z.object({
+  ...listQuery,
   status: z.preprocess(emptyToUndefined, OrderStatusEnum.optional()),
 });
 
@@ -53,6 +61,7 @@ export const UpdateShipmentSchema = z.object({
 });
 
 export const AdminUsersQuerySchema = z.object({
+  ...listQuery,
   role: z.preprocess(emptyToUndefined, RoleEnum.optional()),
   status: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
 });
@@ -102,6 +111,31 @@ const brandShape = z.object({ name: name("Brand name", 80), logo: optionalImage,
 export const CreateBrandSchema = brandShape;
 export const UpdateBrandSchema = atLeastOne(brandShape);
 
+const uniqueNames = (rows: { name: string }[]) => new Set(rows.map((r) => r.name.toLowerCase())).size === rows.length;
+const optionName = (label: string) => z.string({ required_error: `${label} is required` }).trim().min(1, `${label} is required`).max(40, `${label} must be at most 40 characters`);
+
+/** An option group of a product, e.g. Size > 2.4, 2.6. Rows with an id are kept (carts refer to option ids). */
+export const ProductVariantInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: optionName("Option name"),
+  items: z
+    .array(
+      z.object({
+        id: z.string().uuid().optional(),
+        name: optionName("Value"),
+        price: money("Extra price").default(0),
+        isDefault: bool.default(false),
+        // Left out = unchanged, empty = not counted separately
+        stock: z.preprocess((v) => (v === "" ? null : v), z.coerce.number({ invalid_type_error: "Stock must be a number" }).int("Must be a whole number").min(0, "Cannot be negative").max(1_000_000).nullish()),
+      })
+    )
+    .min(1, "Add at least one value")
+    .max(30, "At most 30 values")
+    .refine(uniqueNames, "Values must be different from each other")
+    .refine((rows) => rows.filter((r) => r.isDefault).length <= 1, "Only one value can be the default"),
+});
+export type ProductVariantInput = z.infer<typeof ProductVariantInputSchema>;
+
 const productShape = z.object({
   name: name("Product name", 150),
   categoryId: uuid("Category"),
@@ -122,6 +156,9 @@ const productShape = z.object({
   seoTitle: optionalText(70),
   seoDescription: optionalText(300),
   status: bool.default(true),
+  // Extra photos and option groups. Left out = unchanged; [] = remove all.
+  gallery: z.array(requiredImage).max(8, "At most 8 extra photos").optional(),
+  variants: z.array(ProductVariantInputSchema).max(5, "At most 5 option groups").refine(uniqueNames, "Option names must be different from each other").optional(),
 });
 export const CreateProductAdminSchema = productShape;
 export const UpdateProductAdminSchema = atLeastOne(productShape);
@@ -133,11 +170,14 @@ export const UpdateFlashSaleSchema = z.object({
   endDate: z.coerce.date({ required_error: "End date is required", invalid_type_error: "Invalid end date" }).optional(),
   showAtHome: bool.optional(),
 });
+const salePrice = z.preprocess((v) => (v === "" ? null : v), money("Sale price").refine((v) => v > 0, "Sale price must be greater than 0").nullish());
 export const AddFlashSaleProductSchema = z.object({
   flashSaleId: uuid("Flash sale"),
   productId: uuid("Product"),
+  salePrice,
   showAtHome: bool.default(false),
 });
+export const UpdateFlashSaleProductSchema = z.object({ salePrice, showAtHome: bool.optional() });
 
 const couponShape = z.object({
   name: name("Coupon name", 80),
