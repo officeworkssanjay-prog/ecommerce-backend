@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slider } from "@/lib/types";
 import { cn } from "@/lib/cn";
-import { sectionWidth } from "./SectionHeading";
 
 const arrowBtn =
   "absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-gold text-ink-deep shadow-lg transition-colors hover:bg-gold-light sm:h-12 sm:w-12";
@@ -57,18 +56,22 @@ export function HeroCarousel({ sliders }: { sliders: Slider[] }) {
         <div className="absolute inset-0 bg-gradient-to-r from-ink-deep via-ink-deep/70 to-ink-deep/10" />
       </div>
 
-      <div className={cn("relative z-10 w-full px-14 py-20 sm:px-20", sectionWidth)}>
+      {/* Side space keeps the text clear of the arrows; very wide screens have room outside the content width. */}
+      <div className="relative z-10 mx-auto w-full max-w-[1340px] px-16 py-20 sm:px-24 2xl:px-8">
         <div className="max-w-2xl space-y-6" aria-live={paused ? "polite" : "off"}>
           {current.type && <span className="inline-block rounded-full border border-gold px-4 py-1.5 text-xs font-semibold tracking-wider text-gold">{current.type}</span>}
           {current.title && <h1 className="whitespace-pre-line font-serif text-4xl font-bold leading-[1.1] text-white sm:text-5xl lg:text-[64px]">{current.title}</h1>}
           {current.subtitle && <p className="max-w-xl text-base text-white/80 sm:text-lg">{current.subtitle}</p>}
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <Link href={current.btnUrl || "/products"} className="rounded-md bg-gold px-8 py-3.5 text-sm font-bold text-ink-deep transition-colors hover:bg-gold-light">
-              Shop Now
+              {current.btnText || "Shop Now"}
             </Link>
-            <Link href="/products" className="rounded-md border border-white/70 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10">
-              View Collection
-            </Link>
+            {/* Not set yet (null) keeps the standard button; an empty text hides it. */}
+            {current.secondBtnText !== "" && (
+              <Link href={current.secondBtnUrl || "/products"} className="rounded-md border border-white/70 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10">
+                {current.secondBtnText ?? "View Collection"}
+              </Link>
+            )}
           </div>
         </div>
       </div>

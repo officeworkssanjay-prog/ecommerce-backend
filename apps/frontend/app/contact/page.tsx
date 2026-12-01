@@ -1,14 +1,13 @@
 import { Clock, Gem, Mail, MapPin, Phone } from "lucide-react";
 import { ContactForm } from "@/components/contact/ContactForm";
+import { pageSeo } from "@/lib/seo";
 import { getStoreInfo } from "@/lib/storeContent";
 
-export const metadata = {
-  title: "Contact",
-  description: "Get in touch with the Sawariya Jewels concierge for consultations and order support.",
-};
+export const generateMetadata = () => pageSeo("contact");
 
 export default async function ContactPage() {
   const { content, contact } = await getStoreInfo();
+  const c = content.contact;
   // Address and hours: Admin → Store content. Phone and email: Admin → Settings.
   const details = [
     { icon: MapPin, title: "Visit us", text: content.contact.address, href: /^https?:\/\//i.test(contact.mapUrl ?? "") ? contact.mapUrl : null },
@@ -19,17 +18,19 @@ export default async function ContactPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl space-y-3 text-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-parchment px-3 py-1 text-xs font-bold uppercase tracking-wider text-gold-dark">
-          <Gem className="h-3.5 w-3.5" aria-hidden /> Jewellery Concierge
-        </div>
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">Private Client Services & Consultation</h1>
-        <p className="text-sm leading-relaxed text-ink/60">Whether you desire a custom solitaire ring, a bespoke bridal set, or guidance on an heirloom, our team is at your service.</p>
+        {c.badge && (
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-parchment px-3 py-1 text-xs font-bold uppercase tracking-wider text-gold-dark">
+            <Gem className="h-3.5 w-3.5" aria-hidden /> {c.badge}
+          </div>
+        )}
+        <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">{c.heading}</h1>
+        <p className="text-sm leading-relaxed text-ink/60">{c.text}</p>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
         <div className="space-y-6 rounded-3xl border border-gold-dark/30 bg-ink-deep p-8 text-white shadow-xl lg:col-span-5">
-          <h2 className="font-serif text-xl font-bold tracking-tight">Visit Our Salon</h2>
-          <p className="text-xs leading-relaxed text-white/70">Schedule a private appointment to experience the collection in person.</p>
+          {c.panelTitle && <h2 className="font-serif text-xl font-bold tracking-tight">{c.panelTitle}</h2>}
+          {c.panelText && <p className="text-xs leading-relaxed text-white/70">{c.panelText}</p>}
           <ul className="space-y-4 pt-2 text-xs">
             {details.map(({ icon: Icon, title, text, href }) => (
               <li key={title} className="flex items-start gap-3">
@@ -52,7 +53,7 @@ export default async function ContactPage() {
         </div>
 
         <div className="space-y-6 rounded-3xl border border-sand bg-white p-8 shadow-sm sm:p-10 lg:col-span-7">
-          <h2 className="font-serif text-lg font-bold text-ink">Schedule a Consultation or Inquiry</h2>
+          {c.formTitle && <h2 className="font-serif text-lg font-bold text-ink">{c.formTitle}</h2>}
           <ContactForm />
         </div>
       </div>

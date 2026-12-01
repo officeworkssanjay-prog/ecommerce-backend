@@ -36,10 +36,13 @@ export function SliderForm({ slider, onClose, onSaved }: { slider: Slider | null
           subtitle: slider.subtitle ?? "",
           startingPrice: slider.startingPrice != null ? Number(slider.startingPrice) : "",
           btnUrl: slider.btnUrl ?? "",
+          btnText: slider.btnText ?? "Shop Now",
+          secondBtnText: slider.secondBtnText ?? "View Collection",
+          secondBtnUrl: slider.secondBtnUrl ?? "",
           serial: slider.serial,
           status: slider.status,
         }
-      : { banner: "", type: "", title: "", subtitle: "", startingPrice: "", btnUrl: "", serial: 1, status: true },
+      : { banner: "", type: "", title: "", subtitle: "", startingPrice: "", btnUrl: "", btnText: "Shop Now", secondBtnText: "View Collection", secondBtnUrl: "", serial: 1, status: true },
   });
 
   const submit = handleSubmit(async (values) => {
@@ -85,7 +88,10 @@ export function SliderForm({ slider, onClose, onSaved }: { slider: Slider | null
         <Input label="Title" error={errors.title?.message} {...register("title")} />
         <Input label="Subtitle" hint="One line under the title" className="sm:col-span-2" error={errors.subtitle?.message} {...register("subtitle")} />
         <Input label="Starting price" type="number" step="0.01" min="0" error={errors.startingPrice?.message} {...register("startingPrice")} />
+        <Input label="Button text" hint="Empty shows “Shop Now”" error={errors.btnText?.message} {...register("btnText")} />
         <Input label="Button link" placeholder="/products or https://..." error={errors.btnUrl?.message} {...register("btnUrl")} />
+        <Input label="Second button text" hint="Empty hides the button" error={errors.secondBtnText?.message} {...register("secondBtnText")} />
+        <Input label="Second button link" placeholder="/products or https://..." error={errors.secondBtnUrl?.message} {...register("secondBtnUrl")} />
         <Input label="Display order" type="number" min="0" hint="Lower numbers show first" error={errors.serial?.message} {...register("serial")} />
         <Checkbox label="Active" className="self-end pb-2" {...register("status")} />
       </form>

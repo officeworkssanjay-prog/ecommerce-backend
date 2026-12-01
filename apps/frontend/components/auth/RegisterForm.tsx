@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { RegisterSchema } from "@ecommerce/shared-types";
 import type { RegisterInput } from "@ecommerce/shared-types";
 import { useAuth } from "@/context/AuthContext";
+import { useStore } from "@/context/StoreContext";
 import { applyServerErrors } from "@/lib/forms";
 import { Button } from "@/components/ui/Button";
 import { FormError, Input } from "@/components/ui/Field";
@@ -18,6 +19,7 @@ export function RegisterForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { register: registerUser } = useAuth();
+  const { content, fill } = useStore();
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -42,8 +44,8 @@ export function RegisterForm() {
   const suffix = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Join Sawariya Jewels to track orders and save your favourites."
+      title={content.auth.registerTitle}
+      subtitle={fill(content.auth.registerText) ?? ""}
       footer={
         <>
           Already a member?{" "}

@@ -1,22 +1,11 @@
-import type { Metadata } from "next";
-import { PolicyPage, ContactLink } from "@/components/policy/PolicyPage";
+import { pageSeo } from "@/lib/seo";
+import { getStoreInfo } from "@/lib/storeContent";
+import { PolicyPage, Pending } from "@/components/policy/PolicyPage";
+import { RichText } from "@/components/policy/RichText";
 
-export const metadata: Metadata = { title: "Gift Cards", description: "Gift cards at Sawariya Jewels." };
+export const generateMetadata = () => pageSeo("giftCards");
 
-export default function GiftCardsPage() {
-  return (
-    <PolicyPage
-      title="Gift Cards"
-      sections={[
-        {
-          heading: "Coming soon",
-          body: (
-            <p>
-              Gift cards are not available yet. For questions please <ContactLink />.
-            </p>
-          ),
-        },
-      ]}
-    />
-  );
+export default async function GiftCardsPage() {
+  const text = (await getStoreInfo()).content.policies.giftCards;
+  return <PolicyPage title="Gift Cards" sections={[{ heading: "About gift cards", body: text ? <RichText text={text} /> : <Pending text="This page is being finalised by the store." /> }]} />;
 }

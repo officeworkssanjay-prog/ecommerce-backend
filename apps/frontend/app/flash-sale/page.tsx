@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Clock, Flame } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { FlashSale } from "@/lib/types";
@@ -14,6 +15,7 @@ import { useCountdown } from "@/components/catalog/useCountdown";
 import { useWishlist } from "@/components/catalog/useWishlist";
 
 function FlashSaleContent({ sale }: { sale: FlashSale }) {
+  const { flashPage } = useStore().content;
   const time = useCountdown(sale.endDate);
   const wishlist = useWishlist();
   const products = sale.products.filter((p) => p.status !== false).map((p) => p.product);
@@ -28,8 +30,8 @@ function FlashSaleContent({ sale }: { sale: FlashSale }) {
             <div className="inline-flex items-center gap-1.5 rounded-full border border-danger/40 bg-danger/20 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
               <Flame className="h-4 w-4 fill-current" aria-hidden /> Flash Sale
             </div>
-            <h1 className="font-serif text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Exclusive Jewellery at Exceptional Prices</h1>
-            <p className="text-sm leading-relaxed text-white/70">Limited-time offers on handpicked pieces. Prices revert when the timer ends.</p>
+            <h1 className="font-serif text-3xl font-bold leading-tight tracking-tight sm:text-5xl">{flashPage.heading}</h1>
+            <p className="text-sm leading-relaxed text-white/70">{flashPage.text}</p>
           </div>
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-6 backdrop-blur-md">
             <span className="flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-gold-light">

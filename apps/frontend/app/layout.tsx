@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -12,20 +11,23 @@ import { HideOnAdmin } from "@/components/HideOnAdmin";
 import { StoreProvider } from "@/context/StoreContext";
 import { getNavigation } from "@/lib/navigation";
 import { getStoreInfo } from "@/lib/storeContent";
+import { fillText } from "@/lib/storeText";
+import { fontClasses, themeStyle } from "@/lib/theme";
 
-const poppins = Poppins({ variable: "--font-poppins", subsets: ["latin"], weight: ["300", "400", "500", "600", "700"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"] });
-
-export const metadata: Metadata = {
-  title: { default: "Sawariya Jewels | Fine Handcrafted Jewellery", template: "%s | Sawariya Jewels" },
-  description: "Discover handcrafted gold, kundan, polki, diamond jewellery and bridal sets from master karigars.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await getStoreInfo();
+  const { seo, brand } = store.content;
+  return {
+    title: { default: fillText(seo.title, store) || store.siteName, template: `%s | ${store.siteName}` },
+    description: fillText(seo.description, store) || undefined,
+    icons: { icon: brand.favicon || "/favicon.ico" },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [navigation, store] = await Promise.all([getNavigation(), getStoreInfo()]);
   return (
-    <html lang="en" className={`${poppins.variable} ${geistMono.variable} ${playfair.variable} h-full antialiased`}>
+    <html lang="en" className={`${fontClasses} h-full antialiased`} style={themeStyle(store.content.theme)}>
       <body className="flex min-h-full flex-col bg-cream text-ink">
         <StoreProvider value={store}>
           <AuthProvider>

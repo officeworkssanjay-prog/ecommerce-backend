@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { ApiCartItem } from "@/context/CartContext";
 import type { CheckoutResult } from "@/lib/types";
+import { useStore } from "@/context/StoreContext";
 import { clearPrefs } from "@/components/cart/prefs";
 import { openRazorpay } from "./razorpay";
 import type { RazorpaySuccess } from "./razorpay";
@@ -37,6 +38,7 @@ export function useCheckout({ clearCart, prefill, onRejected }: Options) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const paying = useRef(false);
+  const { siteName, content } = useStore();
 
   const fail = useCallback(
     (err: unknown) => {
@@ -72,6 +74,8 @@ export function useCheckout({ clearCart, prefill, onRejected }: Options) {
       try {
         await openRazorpay({
           keyId: order.gateway.keyId,
+          storeName: siteName,
+          color: content.theme.gold,
           orderId: order.gateway.orderId,
           amount: order.gateway.amount,
           currency: order.gateway.currency,
@@ -103,7 +107,7 @@ export function useCheckout({ clearCart, prefill, onRejected }: Options) {
         unpaid(errorMessage(err));
       }
     },
-    [finish, prefill]
+    [finish, prefill, siteName, content.theme.gold]
   );
 
   const place = useCallback(

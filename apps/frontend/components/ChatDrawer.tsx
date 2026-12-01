@@ -5,6 +5,7 @@ import { MessageSquare, Send, X } from "lucide-react";
 import { ChatSendSchema } from "@ecommerce/shared-types";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { useStore } from "@/context/StoreContext";
 import { useApi } from "@/lib/useApi";
 import type { ChatMessage, ChatPartner } from "@/lib/types";
 import { formatDateTime } from "@/lib/format";
@@ -31,6 +32,7 @@ export default function ChatDrawer({ isOpen, onClose }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const { siteName } = useStore();
   const [sendError, setSendError] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -132,7 +134,7 @@ export default function ChatDrawer({ isOpen, onClose }: Props) {
           <div className="flex items-center gap-3">
             <MessageSquare className="h-5 w-5 text-gold" aria-hidden />
             <div>
-              <h2 className="font-serif text-lg leading-tight">Chat with {agent.data?.name ?? "Sawariya Jewels"}</h2>
+              <h2 className="font-serif text-lg leading-tight">Chat with {agent.data?.name ?? siteName}</h2>
               <p className="text-[11px] text-cream/60">Replies appear here. Updates every 15 seconds.</p>
             </div>
           </div>

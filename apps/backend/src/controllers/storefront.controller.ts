@@ -5,6 +5,7 @@ import { ProductFilterInput, mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
 import { checkPincode } from "../services/pincode.service";
+import { findPlace } from "../services/pincode-place.service";
 import { SalePrice, activeSalePrices, withSalePrice } from "../services/flash-sale.service";
 import { effectivePriceCents } from "../services/pricing.service";
 import { correctSpelling, searchWhere } from "../services/search.service";
@@ -491,6 +492,11 @@ export class StorefrontController {
     return res.json({ success: true, data: result });
   }
 
+  /** City and state of a pincode, to fill in address forms. */
+  static async getPincodePlace(req: Request, res: Response) {
+    return res.json({ success: true, data: await findPlace(req.params.pincode) });
+  }
+
   /** "Notify me" request for a sold-out product. Idempotent per product + email. */
   static async createStockAlert(req: Request, res: Response) {
     const { slug } = req.params;
@@ -527,7 +533,7 @@ export class StorefrontController {
   static async getContent(_req: Request, res: Response) {
     const [row, general, rules, footer] = await Promise.all([
       prisma.storeContent.findUnique({ where: { id: "main" } }),
-      prisma.generalSetting.findFirst({ select: { contactEmail: true, contactPhone: true, mapUrl: true } }),
+      prisma.generalSetting.findFirst({ select: { siteName: true, contactEmail: true, contactPhone: true, mapUrl: true } }),
       prisma.shippingRule.findMany({ where: { status: true }, orderBy: { cost: "asc" }, select: { name: true, type: true, minCost: true, cost: true } }),
       prisma.footerSetting.findUnique({ where: { id: "main" }, select: { instagramUrl: true } }),
     ]);
@@ -535,6 +541,7 @@ export class StorefrontController {
     return res.json({
       success: true,
       data: {
+        siteName: general?.siteName || "Store",
         content: mergeStoreContent(row?.data),
         contact: { email: general?.contactEmail ?? null, phone: general?.contactPhone ?? null, mapUrl: general?.mapUrl ?? null, instagramUrl: footer?.instagramUrl ?? null },
         shipping: { rules, freeFrom: free.length ? Math.min(...free) : null },

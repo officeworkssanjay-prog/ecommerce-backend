@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import { pageSeo } from "@/lib/seo";
 import { PolicyPage, Pending, InlineLink } from "@/components/policy/PolicyPage";
 import { RichText } from "@/components/policy/RichText";
 import { formatPrice } from "@/lib/format";
 import { getStoreInfo } from "@/lib/storeContent";
 
-export const metadata: Metadata = { title: "Shipping", description: "Shipping charges and order tracking at Sawariya Jewels." };
+export const generateMetadata = () => pageSeo("shipping");
 
 export default async function ShippingPage() {
   const { content, shipping } = await getStoreInfo();

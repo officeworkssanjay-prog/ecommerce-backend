@@ -66,7 +66,7 @@ export default function AdminCategoriesPage() {
     { key: "sub", header: "Sub-categories", render: (c) => c._count?.subCategories ?? 0 },
     { key: "products", header: "Products", render: (c) => c._count?.products ?? 0 },
     statusCol<Category>(),
-    actionsCol<Category>((c) => ({ id: c.id, name: c.name, status: c.status, icon: c.icon })),
+    actionsCol<Category>((c) => ({ id: c.id, name: c.name, status: c.status, icon: c.icon, eyebrow: c.eyebrow, heading: c.heading, tagline: c.tagline, banner: c.banner })),
   ];
   const subColumns: Column<SubRow>[] = [
     { key: "name", header: "Name", render: (s) => <span className="font-medium">{s.name}</span> },

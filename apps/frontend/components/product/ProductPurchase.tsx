@@ -7,6 +7,7 @@ import type { Product } from "@/lib/types";
 import { effectivePrice, formatPrice } from "@/lib/format";
 import { useCart } from "@/context/CartContext";
 import type { CartItem } from "@/context/CartContext";
+import { useStore } from "@/context/StoreContext";
 import { useFeedback } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Button";
 import { NotifyMe } from "./NotifyMe";
@@ -30,6 +31,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
   const router = useRouter();
   const { addItem } = useCart();
   const { toast } = useFeedback();
+  const { sizes } = useStore().content;
   const groups = activeVariants(product);
   const [selected, setSelected] = useState<Selection>(() =>
     Object.fromEntries(
@@ -54,8 +56,8 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
   const left = Math.min(product.qty, ...groups.flatMap((g) => g.items.filter((i) => i.id === selected[g.name]?.id && i.stock != null).map((i) => i.stock as number)));
   const soldOut = left <= 0;
   const maxQty = Math.max(1, Math.min(MAX_QTY, left));
-  // The size guide is a bangle-size chart, so it is offered for bangles only.
-  const hasSizeGroup = product.category?.slug === "bangles" && groups.some((g) => /size/i.test(g.name));
+  // The size guide belongs to one category (Admin → Store content).
+  const hasSizeGroup = sizes.category !== "" && product.category?.slug === sizes.category && sizes.items.length > 0 && groups.some((g) => /size/i.test(g.name));
 
   const put = () =>
     addItem({ productId: product.id, name: product.name, slug: product.slug, thumbImage: product.thumbImage, price: base, qty, variantTotal, variants: groups.length ? selected : undefined });

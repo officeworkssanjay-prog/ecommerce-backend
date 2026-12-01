@@ -106,6 +106,29 @@ describe("stock per option value", () => {
   });
 });
 
+describe("categories and slides", () => {
+  it("save banner texts and photos, and refuse an emoji as photo", async () => {
+    const made = await admin.post("/api/admin/categories").send({ name: `Cat ${uniq}`, icon: "/uploads/1700000000000-abcdef123456.png", heading: "Big heading", tagline: "Text" });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body.data.id;
+    try {
+      const seen = (await request(app).get("/api/storefront/categories")).body.data.find((c: { id: string }) => c.id === id);
+      expect(seen).toMatchObject({ heading: "Big heading", tagline: "Text" });
+      expect((await admin.put(`/api/admin/categories/${id}`).send({ icon: "💍" })).status).toBe(400);
+      expect((await admin.put(`/api/admin/categories/${id}`).send({ heading: null })).status).toBe(200);
+    } finally {
+      await prisma.category.delete({ where: { id } });
+    }
+  });
+
+  it("save button texts", async () => {
+    const made = await admin.post("/api/admin/sliders").send({ banner: "/images/x.png", btnText: "Dekho", secondBtnText: "", secondBtnUrl: "/about", status: false });
+    expect(made.status).toBe(201);
+    expect(made.body.data).toMatchObject({ btnText: "Dekho", secondBtnText: "", secondBtnUrl: "/about" });
+    await prisma.slider.delete({ where: { id: made.body.data.id } });
+  });
+});
+
 describe("store content", () => {
   const save = (body: Record<string, unknown>) => admin.put("/api/admin/content").send(body);
   const shown = async () => (await request(app).get("/api/storefront/content")).body.data;
@@ -117,11 +140,12 @@ describe("store content", () => {
 
   it("saves one section without touching the others", async () => {
     const before = (await shown()).content;
-    const [one, two] = await Promise.all([save({ announcement: { text: `Hello ${uniq}` } }), save({ contact: { address: "Somewhere", hours: "9 to 5" } })]);
+    const contact = { ...before.contact, address: "Somewhere", hours: "9 to 5" };
+    const [one, two] = await Promise.all([save({ announcement: { text: `Hello ${uniq}` } }), save({ contact })]);
     expect([one.status, two.status]).toEqual([200, 200]);
     const after = (await shown()).content;
     expect(after.announcement.text).toBe(`Hello ${uniq}`);
-    expect(after.contact).toEqual({ address: "Somewhere", hours: "9 to 5" });
+    expect(after.contact).toEqual(contact);
     expect(after.faqs).toEqual(before.faqs);
   });
 
@@ -132,10 +156,47 @@ describe("store content", () => {
     expect((await save({ instagram: { items: [{ image: "javascript:alert(1)" }] } })).status).toBe(400);
   });
 
+  it("refuses colours that cannot be read and bad colour codes", async () => {
+    const theme = (await shown()).content.theme;
+    const white = await save({ theme: { ...theme, ink: "#ffffff" } });
+    expect(white.status).toBe(400);
+    expect(white.body.errors["theme.ink"]).toBeTruthy();
+    for (const gold of ["red", "#12", "#caa15e;}body{display:none", "url(x)"]) expect((await save({ theme: { ...theme, gold } })).status).toBe(400);
+    expect((await save({ theme: { ...theme, bodyFont: "Comic Sans" } })).status).toBe(400);
+    expect((await save({ theme: { ...theme, gold: "#D4AF37", headingFont: "Lora" } })).status).toBe(200);
+    expect((await shown()).content.theme).toMatchObject({ gold: "#d4af37", headingFont: "Lora" });
+  });
+
+  it("arranges the home page, each section once", async () => {
+    const { items } = (await shown()).content.home;
+    const moved = [...items].reverse().map((s: { id: string }) => ({ ...s, show: s.id !== "story" }));
+    expect((await save({ home: { items: moved } })).status).toBe(200);
+    expect((await shown()).content.home.items.map((s: { id: string }) => s.id)).toEqual(moved.map((s: { id: string }) => s.id));
+    expect((await save({ home: { items: [items[0], items[0]] } })).status).toBe(400);
+    expect((await save({ home: { items: [{ ...items[0], id: "nope" }] } })).status).toBe(400);
+    // Sections left out come back at the end
+    expect((await save({ home: { items: items.slice(0, 2) } })).status).toBe(200);
+    expect((await shown()).content.home.items).toHaveLength(items.length);
+  });
+
+  it("only links to safe addresses", async () => {
+    const { bridal } = (await shown()).content;
+    for (const buttonUrl of ["javascript:alert(1)", "//evil.example", "products"]) expect((await save({ bridal: { ...bridal, buttonUrl } })).status).toBe(400);
+    expect((await save({ bridal: { ...bridal, buttonUrl: "/products?sale=true" } })).status).toBe(200);
+  });
+
+  it("gives sections saved earlier the standard text of newer fields", async () => {
+    await prisma.storeContent.upsert({ where: { id: "main" }, create: { data: {} }, update: { data: { contact: { address: "Old shop", hours: "" } } } });
+    const { contact } = (await shown()).content;
+    expect(contact.address).toBe("Old shop");
+    expect(contact.heading).toBeTruthy();
+  });
+
   it("falls back to defaults for a damaged section and shares only public details", async () => {
     await prisma.storeContent.upsert({ where: { id: "main" }, create: { data: { faqs: 5 } }, update: { data: { faqs: 5 } } });
     const data = await shown();
     expect(data.content.faqs.items.length).toBeGreaterThan(0);
+    expect(data.siteName).toBeTruthy();
     expect(Object.keys(data.contact).sort()).toEqual(["email", "instagramUrl", "mapUrl", "phone"]);
   });
 });

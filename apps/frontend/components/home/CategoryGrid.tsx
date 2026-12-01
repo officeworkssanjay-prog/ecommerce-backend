@@ -3,12 +3,12 @@ import type { Category } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { SectionHeading, sectionWidth } from "./SectionHeading";
 
-export function CategoryGrid({ categories }: { categories: Category[] }) {
+export function CategoryGrid({ categories, eyebrow, heading }: { categories: Category[]; eyebrow: string; heading: string }) {
   if (categories.length === 0) return null;
   return (
     <section className="bg-white py-16 sm:py-20">
       <div className={sectionWidth}>
-        <SectionHeading eyebrow="SHOP BY CATEGORY" title="Shop by Category" linkHref="/products" linkLabel="View all" />
+        <SectionHeading eyebrow={eyebrow} title={heading} linkHref="/products" linkLabel="View all" />
         <ul className={cn("grid grid-cols-4 gap-4 sm:gap-6 lg:grid-cols-8")}>
           {categories.slice(0, 8).map((cat) => (
             <li key={cat.id}>

@@ -5,7 +5,8 @@
  * Use the utilities (bg-cream, text-ink, bg-gold, border-sand …) instead of hard-coded hex values.
  * When the Figma exports are available, adjust the values here and every page follows.
  */
-@theme inline {
+/* Plain @theme (not inline): the colours stay CSS variables, so the admin's choice can replace them (lib/theme.ts). */
+@theme {
   --color-cream: #f8f3ea;
   --color-parchment: #f5ebd7;
   --color-sand: #ebdcc9;
@@ -17,9 +18,11 @@
   --color-gold-light: #e8c792;
   --color-danger: #c0392b;
   --color-success: #2f7d4f;
+}
 
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+@theme inline {
+  --font-sans: var(--store-body, var(--font-poppins)), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--store-heading, var(--font-playfair)), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --radius-card: 0.75rem;

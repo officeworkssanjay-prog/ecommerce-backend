@@ -60,6 +60,8 @@ export interface OpenOptions {
   orderId: string;
   amount: number;
   currency: string;
+  storeName: string;
+  color: string;
   prefill?: RazorpayOptions["prefill"];
   onSuccess: (response: RazorpaySuccess) => void;
   onDismiss: () => void;
@@ -74,9 +76,9 @@ export async function openRazorpay(o: OpenOptions) {
     order_id: o.orderId,
     amount: o.amount,
     currency: o.currency,
-    name: "Sawariya Jewels",
+    name: o.storeName,
     prefill: o.prefill,
-    theme: { color: "#caa15e" },
+    theme: { color: o.color },
     handler: o.onSuccess,
     modal: { ondismiss: o.onDismiss },
   });
