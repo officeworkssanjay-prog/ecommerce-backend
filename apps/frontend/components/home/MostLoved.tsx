@@ -79,13 +79,24 @@ function LovedCard({ product, wishlisted, busy, onToggle }: { product: Product; 
   );
 }
 
-export function MostLoved({ products, eyebrow, heading }: { products: Product[]; eyebrow: string; heading: string }) {
+interface MostLovedProps {
+  products: Product[];
+  eyebrow: string;
+  heading: string;
+  /** Where "View all" goes. */
+  linkHref?: string;
+  /** Section background, so neighbouring sections can alternate. */
+  background?: "cream" | "white";
+}
+
+/** A row of four product cards with add-to-cart (best sellers, new arrivals). */
+export function MostLoved({ products, eyebrow, heading, linkHref = "/products?sort=popular", background = "cream" }: MostLovedProps) {
   const wishlist = useWishlist();
   if (products.length === 0) return null;
   return (
-    <section className="bg-cream py-16 sm:py-20">
+    <section className={cn("py-16 sm:py-20", background === "white" ? "bg-white" : "bg-cream")}>
       <div className={sectionWidth}>
-        <SectionHeading eyebrow={eyebrow} title={heading} linkHref="/products?sort=popular" linkLabel="View all" />
+        <SectionHeading eyebrow={eyebrow} title={heading} linkHref={linkHref} linkLabel="View all" />
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {products.slice(0, 4).map((p) => (
             <LovedCard key={p.id} product={p} wishlisted={wishlist.has(p.id)} busy={wishlist.busyId === p.id} onToggle={wishlist.toggle} />
