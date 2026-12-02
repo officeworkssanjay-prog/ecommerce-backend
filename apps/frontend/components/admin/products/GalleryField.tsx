@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { ImageUpload } from "@/components/ImageUpload";
 import { IconButton } from "./IconButton";
-import { MAX_PHOTOS, errorText } from "./productForm";
+import { MAX_PHOTOS, PRODUCT_PHOTO_FRAME, PRODUCT_PHOTO_HINT, errorText } from "./productForm";
 
 interface Props {
   value: string[];
@@ -71,7 +71,7 @@ export function GalleryField({ value, onChange, onBusyChange, error }: Props) {
           {value.map((src, i) => (
             <li key={i} className="overflow-hidden rounded-md border border-sand bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Extra photo ${i + 1}`} className="aspect-square w-full bg-parchment object-cover" />
+              <img src={src} alt={`Extra photo ${i + 1}`} className="aspect-[4/5] w-full bg-parchment object-cover" />
               <div className="flex items-center justify-between p-1">
                 <IconButton label={`Move photo ${i + 1} earlier`} data-action="earlier" disabled={i === 0} onClick={() => move(i, i - 1)}>
                   <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -89,7 +89,7 @@ export function GalleryField({ value, onChange, onBusyChange, error }: Props) {
       )}
 
       {value.length < MAX_PHOTOS ? (
-        <ImageUpload label="Add a photo" value={null} onChange={add} onBusyChange={onBusyChange} error={message} />
+        <ImageUpload label="Add a photo" crop={PRODUCT_PHOTO_FRAME} hint={PRODUCT_PHOTO_HINT} value={null} onChange={add} onBusyChange={onBusyChange} error={message} />
       ) : (
         message && (
           <p role="alert" className="text-xs text-danger">
