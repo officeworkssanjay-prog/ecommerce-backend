@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { StockAlertSchema } from "@ecommerce/shared-types";
@@ -15,6 +15,8 @@ type Input = z.input<typeof StockAlertSchema>;
 
 /** Sold-out products: records the shopper's email so the store can follow up. */
 export function NotifyMe({ slug }: { slug: string }) {
+  // Unique per form: Quick View can show a second one on a product page.
+  const emailId = useId();
   const { toast } = useFeedback();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -39,18 +41,18 @@ export function NotifyMe({ slug }: { slug: string }) {
   const fieldError = errors.email?.message;
   return (
     <form onSubmit={submit} noValidate className="space-y-2 rounded-md border border-sand bg-parchment p-4">
-      <label htmlFor="notify-email" className="text-sm font-medium text-ink">
+      <label htmlFor={emailId} className="text-sm font-medium text-ink">
         Notify me when this is back in stock
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
-          id="notify-email"
+          id={emailId}
           type="email"
           autoComplete="email"
           placeholder="Enter your email address"
           disabled={isSubmitting}
           aria-invalid={fieldError ? true : undefined}
-          aria-describedby={fieldError ? "notify-email-error" : undefined}
+          aria-describedby={fieldError ? `${emailId}-error` : undefined}
           className="w-full rounded-md border border-sand bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink/50 focus:outline-none focus:ring-2 focus:ring-gold"
           {...register("email")}
         />
@@ -59,7 +61,7 @@ export function NotifyMe({ slug }: { slug: string }) {
         </Button>
       </div>
       {fieldError && (
-        <p id="notify-email-error" className="text-xs text-danger">
+        <p id={`${emailId}-error`} className="text-xs text-danger">
           {fieldError}
         </p>
       )}

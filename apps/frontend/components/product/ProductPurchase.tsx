@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Heart, Minus, Plus, Ruler } from "lucide-react";
 import type { Product } from "@/lib/types";
@@ -24,10 +24,15 @@ interface Props {
   wishlisted: boolean;
   wishlistBusy: boolean;
   onToggleWishlist: () => void;
+  /** Inside the Quick View popup: no phone bottom bar and no delivery check (both belong to the product page). */
+  inQuickView?: boolean;
+  /** Told after the piece went into the cart (Quick View closes itself). */
+  onAdded?: () => void;
 }
 
 /** Price, option pickers, quantity and the add-to-cart / buy-now / wishlist actions (plus the mobile sticky bar). */
-export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWishlist }: Props) {
+export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWishlist, inQuickView = false, onAdded }: Props) {
+  const qtyLabel = useId();
   const router = useRouter();
   const { addItem } = useCart();
   const { toast } = useFeedback();
@@ -57,7 +62,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
   const soldOut = left <= 0;
   const maxQty = Math.max(1, Math.min(MAX_QTY, left));
   // The size guide belongs to one category (Admin → Store content).
-  const hasSizeGroup = sizes.category !== "" && product.category?.slug === sizes.category && sizes.items.length > 0 && groups.some((g) => /size/i.test(g.name));
+  const hasSizeGroup = !inQuickView && sizes.category !== "" && product.category?.slug === sizes.category && sizes.items.length > 0 && groups.some((g) => /size/i.test(g.name));
 
   const put = () =>
     addItem({ productId: product.id, name: product.name, slug: product.slug, thumbImage: product.thumbImage, price: base, qty, variantTotal, variants: groups.length ? selected : undefined });
@@ -68,6 +73,7 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 2000);
     toast.success(`${product.name} added to your cart`);
+    onAdded?.();
   };
   const buyNow = () => {
     put();
@@ -144,10 +150,10 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
       })}
 
       <div className="flex items-center gap-4">
-        <span id="qty-label" className="text-sm font-medium text-ink">
+        <span id={qtyLabel} className="text-sm font-medium text-ink">
           Quantity
         </span>
-        <div role="group" aria-labelledby="qty-label" className="flex items-center border border-sand bg-white">
+        <div role="group" aria-labelledby={qtyLabel} className="flex items-center border border-sand bg-white">
           <button type="button" aria-label="Decrease quantity" disabled={soldOut || qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-3 py-2.5 text-ink/70 hover:bg-parchment disabled:opacity-40">
             <Minus className="h-3.5 w-3.5" aria-hidden />
           </button>
@@ -180,21 +186,23 @@ export function ProductPurchase({ product, wishlisted, wishlistBusy, onToggleWis
         />
       </div>
       {product.qty <= 0 && <NotifyMe slug={product.slug} />}
-      <PincodeCheck />
+      {!inQuickView && <PincodeCheck />}
       <p role="status" className="sr-only">
         {added ? `${product.name} added to your cart` : ""}
       </p>
 
       {/* Mobile sticky bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-sand bg-white px-4 py-3 lg:hidden">
-        <span className="font-serif text-lg font-semibold text-ink">{formatPrice(price)}</span>
-        <Button className="flex-1" variant="dark" onClick={addToCart} disabled={soldOut} icon={addIcon}>
-          {addLabel}
-        </Button>
-        <Button className="flex-1" onClick={buyNow} disabled={soldOut}>
-          Buy Now
-        </Button>
-      </div>
+      {!inQuickView && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-sand bg-white px-4 py-3 lg:hidden">
+          <span className="font-serif text-lg font-semibold text-ink">{formatPrice(price)}</span>
+          <Button className="flex-1" variant="dark" onClick={addToCart} disabled={soldOut} icon={addIcon}>
+            {addLabel}
+          </Button>
+          <Button className="flex-1" onClick={buyNow} disabled={soldOut}>
+            Buy Now
+          </Button>
+        </div>
+      )}
 
       {hasSizeGroup && <SizeGuideModal open={guide} onClose={() => setGuide(false)} />}
     </div>

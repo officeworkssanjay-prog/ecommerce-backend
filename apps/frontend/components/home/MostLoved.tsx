@@ -9,6 +9,7 @@ import { useCart } from "@/context/CartContext";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useWishlist } from "@/components/catalog/useWishlist";
 import { defaultSelection, discountPercent, needsOptions } from "@/components/catalog/pricing";
+import { QuickViewButton } from "@/components/catalog/QuickView";
 import { SectionHeading, sectionWidth } from "./SectionHeading";
 
 const typeLabels: Record<ProductType, string> = {
@@ -46,6 +47,10 @@ function LovedCard({ product, wishlisted, busy, onToggle }: { product: Product; 
           <img src={product.thumbImage} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         </Link>
         {badge && <span className="absolute left-3 top-3 rounded-md bg-ink px-2.5 py-1 text-[11px] font-semibold text-white">{badge}</span>}
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <QuickViewButton product={product} wishlist={{ saved: wishlisted, busy, toggle: () => onToggle(product.id) }}
+            className="pointer-events-auto [@media(hover:hover)]:translate-y-1 [@media(hover:hover)]:opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100" />
+        </div>
         <button
           type="button"
           onClick={() => onToggle(product.id)}

@@ -8,6 +8,7 @@ import { useCart } from "@/context/CartContext";
 import { useFeedback } from "@/components/ui/Feedback";
 import { cn } from "@/lib/cn";
 import { defaultSelection, discountPercent, needsOptions } from "./pricing";
+import { QuickViewButton } from "./QuickView";
 
 interface ProductCardProps {
   product: Product;
@@ -56,6 +57,10 @@ export function ProductCard({ product, badge, wishlisted, wishlistBusy, onToggle
           />
         </Link>
         {label && <span className="absolute left-3 top-3 rounded-full bg-ink px-3 py-1 text-[11px] font-medium text-white">{label}</span>}
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <QuickViewButton product={product} wishlist={onToggleWishlist ? { saved: !!wishlisted, busy: !!wishlistBusy, toggle: () => onToggleWishlist(product.id) } : undefined}
+            className="pointer-events-auto [@media(hover:hover)]:translate-y-1 [@media(hover:hover)]:opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100" />
+        </div>
         {onToggleWishlist && (
           <button
             type="button"
