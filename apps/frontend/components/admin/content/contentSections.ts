@@ -182,6 +182,17 @@ export const CONTENT_GROUPS: { id: string; label: string; sections: ContentSecti
     id: "shop",
     label: "Shop pages",
     sections: [
+      {
+        key: "whatsapp",
+        title: "WhatsApp button",
+        description: "A round WhatsApp button in the corner of every store page (not at checkout). It stays hidden while the number is empty.",
+        fields: [
+          { name: "show", label: "Show the WhatsApp button", type: "checkbox" },
+          { name: "number", label: "WhatsApp number", hint: "With the country code, e.g. +91 98765 43210" },
+          { name: "message", label: "Message", type: "textarea", rows: 2, hint: "Typed in for the shopper when they open the chat" },
+          { name: "productMessage", label: "Message on a product page", type: "textarea", rows: 2, hint: "{product} becomes the product name and {link} the page link. Empty uses the message above." },
+        ],
+      },
       { key: "catalogAll", title: "All products page", description: "Banner of the full product list. Category banners are under Categories.", fields: listBanner("Banner") },
       { key: "catalogSale", title: "Sale page", description: "Banner of the Sale list.", fields: listBanner("Banner") },
       { key: "flashPage", title: "Flash sale page", description: "Shown while a flash sale runs.", fields: [{ name: "heading", label: "Heading" }, { name: "text", label: "Text" }] },

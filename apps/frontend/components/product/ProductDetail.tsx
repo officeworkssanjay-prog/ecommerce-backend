@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
+import { setWhatsAppTopic } from "@/components/whatsapp/WhatsAppButton";
 import { useApi } from "@/lib/useApi";
 import type { Pagination, Product, ProductType } from "@/lib/types";
 import { ErrorState } from "@/components/ui/States";
@@ -33,6 +35,12 @@ export function ProductDetail({ slug }: { slug: string }) {
     { enabled: !!product && !!categorySlug }
   );
   const wishlist = useWishlist();
+  // Lets the WhatsApp button name this piece in its message while the page is open.
+  const productName = product?.name ?? null;
+  useEffect(() => {
+    setWhatsAppTopic(productName);
+    return () => setWhatsAppTopic(null);
+  }, [productName]);
 
   if (loading && !product) return <ProductDetailSkeleton />;
   if (error || !product) {

@@ -14,6 +14,13 @@ const link = z
   .refine((v) => v === "" || /^\/(?!\/)\S*$/.test(v) || /^https?:\/\/\S+$/i.test(v), "Enter a site path (e.g. /products) or a full URL")
   .default("");
 const flag = z.boolean().default(true);
+/** International WhatsApp number as digits ("919876543210"); spaces, "+", "-" and brackets are removed. Empty = no button. */
+const whatsappNumber = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(/[\s+()-]/g, ""))
+  .pipe(z.string().regex(/^(\d{8,15})?$/, "Use the full number with the country code, e.g. +91 98765 43210"))
+  .default("");
 /** A whole-number price, or empty for "no limit". */
 const priceBound = z.string().trim().regex(/^\d{0,7}$/, "Use whole numbers only").default("");
 const colour = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Choose a colour, e.g. #caa15e");
@@ -67,6 +74,10 @@ const card = z.object({ image: requiredPicture, tag: optional(40), title: line("
 /** Replaced by the store name (Settings → Site name). */
 export const BRAND_TOKEN = "{brand}";
 
+/** In the WhatsApp product message: replaced by the product name and by the page link. */
+export const WHATSAPP_PRODUCT_TOKEN = "{product}";
+export const WHATSAPP_LINK_TOKEN = "{link}";
+
 /** A text containing this shows the free-shipping amount from the shipping rules; it is hidden when there is none. */
 export const FREE_SHIPPING_TOKEN = "{free}";
 
@@ -98,6 +109,13 @@ export const StoreContentSchema = z.object({
   newsletter: z.object({ placeholder: optional(60), button: line("Button text", 30) }),
   announcement: z.object({ text: optional(120) }),
   trust: z.object({ items: z.array(z.object({ title: line("Title", 40), text: optional(60) })).max(4, "At most 4 points") }),
+  /** Floating WhatsApp button. Hidden while `number` is empty. */
+  whatsapp: z.object({
+    show: flag,
+    number: whatsappNumber,
+    message: optional(300),
+    productMessage: optional(300),
+  }),
   /** "Shop by price" cards. Each opens the product list between `min` and `max` (either may be empty). */
   prices: z.object({
     items: z
@@ -245,6 +263,12 @@ export const DEFAULT_STORE_CONTENT: StoreContent = {
   },
   newsletter: { placeholder: "Enter your email address", button: "Subscribe" },
   announcement: { text: "Free Shipping above {free}" },
+  whatsapp: {
+    show: true,
+    number: "",
+    message: "Hi! I have a question about your jewellery.",
+    productMessage: "Hi! I'm interested in {product}: {link}",
+  },
   prices: {
     items: [
       // Neighbouring ranges share their edge (the filter includes both ends), so no price falls between cards.
