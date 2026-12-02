@@ -26,7 +26,14 @@ export function UserMenu() {
   }, [open]);
 
   if (!user) {
-    if (loading) return <Skeleton className="h-8 w-20 rounded-full bg-white/10" />;
+    // Shaped like the signed-out links (most visitors), so the header doesn't jump when they appear.
+    if (loading)
+      return (
+        <div aria-hidden className="flex items-center gap-2">
+          <Skeleton className="h-[30px] w-[84px] rounded-full bg-white/10" />
+          <Skeleton className="hidden h-[30px] w-[72px] rounded-full bg-white/10 md:block" />
+        </div>
+      );
     return (
       <div className="flex items-center gap-2">
         <Link href="/login" className="rounded-full border border-gold bg-ink px-5 py-1.5 text-xs font-semibold tracking-wider text-parchment transition-colors hover:bg-ink-soft">

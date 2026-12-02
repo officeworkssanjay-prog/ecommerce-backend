@@ -21,7 +21,7 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
   if (loading && !blog) return <ArticleSkeleton />;
   if (error?.isNotFound) {
     return (
-      <div className="flex flex-col items-center gap-4 px-6 py-24 text-center">
+      <div className="content-reveal flex flex-col items-center gap-4 px-6 py-24 text-center">
         <h1 className="font-serif text-2xl text-ink">Article not found</h1>
         <p className="text-sm text-ink/60">{message}</p>
         <Link href="/blogs" className={buttonClasses("primary", "md")}>
@@ -36,7 +36,7 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
   const paragraphs = blog.description.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 
   return (
-    <article className="mx-auto max-w-4xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+    <article className="content-reveal mx-auto max-w-4xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
       <Link href="/blogs" className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink/60 hover:text-ink">
         <ArrowLeft className="h-4 w-4" aria-hidden /> Back to all articles
       </Link>

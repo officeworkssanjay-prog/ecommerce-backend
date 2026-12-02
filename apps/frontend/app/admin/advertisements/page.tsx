@@ -82,7 +82,7 @@ export default function AdvertisementsPage() {
   const keys = [...new Set([...ads.map((a) => a.key), ...Object.keys(SLOTS)])];
 
   return (
-    <div>
+    <div className="content-reveal">
       <PageHeader title="Advertisements" description="Promotional banners placed on the storefront. Each slot has its own image, link and visibility." />
       <div className="grid gap-6 lg:grid-cols-2">
         {keys.map((k) => {

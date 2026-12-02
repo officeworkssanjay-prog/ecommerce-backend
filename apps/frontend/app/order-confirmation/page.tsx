@@ -32,7 +32,7 @@ function Confirmation() {
   const order = orders.data?.find((o) => (orderId ? o.id === orderId : false) || (!orderId && invoice ? String(o.invoiceId) === invoice : false));
   if (!order) {
     return (
-      <div className="mx-auto max-w-2xl px-4">
+      <div className="content-reveal mx-auto max-w-2xl px-4">
         <EmptyState
           title="We couldn't find that order"
           description="Check your orders list to see everything you've placed."

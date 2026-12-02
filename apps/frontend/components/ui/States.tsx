@@ -7,11 +7,13 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn("h-5 w-5 animate-spin text-gold-dark", className)} aria-label="Loading" />;
 }
 
-/** One grey block. Page-shaped placeholders are in Skeletons.tsx. */
+/** One placeholder block with the site-wide shimmer (globals.css). Page-shaped placeholders are in Skeletons.tsx. */
 export function Skeleton({ className = "" }: { className?: string }) {
   // `cn` does not merge Tailwind classes, so a default is only added when the caller did not set its own.
   const has = (prefix: string) => className.split(" ").some((c) => c.startsWith(prefix));
-  return <span aria-hidden className={cn("block animate-pulse motion-reduce:animate-none", !has("rounded") && "rounded-md", !has("bg-") && "bg-sand/70", className)} />;
+  // Translucent white blocks sit on dark sections: they get a fainter highlight.
+  const onDark = className.split(" ").some((c) => c.startsWith("bg-white/"));
+  return <span aria-hidden className={cn("skeleton block", onDark && "skeleton-dark", !has("rounded") && "rounded-md", !has("bg-") && "bg-sand/70", className)} />;
 }
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {

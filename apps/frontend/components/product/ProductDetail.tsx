@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { Pagination, Product, ProductType } from "@/lib/types";
 import { ErrorState } from "@/components/ui/States";
-import { ProductDetailSkeleton, ProductStripSkeleton } from "@/components/ui/Skeletons";
+import { CompleteTheLookSkeleton, ProductDetailSkeleton, RelatedProductsSkeleton } from "@/components/ui/Skeletons";
 import { buttonClasses } from "@/components/ui/Button";
 import { PromoBanner } from "@/components/PromoBanner";
 import { StarRating } from "@/components/catalog/StarRating";
@@ -59,7 +59,7 @@ export function ProductDetail({ slug }: { slug: string }) {
   const toggleWishlist = () => wishlist.toggle(product.id);
 
   return (
-    <div className="pb-20 lg:pb-0">
+    <div className="content-reveal pb-20 lg:pb-0">
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
           <Link href="/" className="hover:text-ink">
@@ -111,9 +111,9 @@ export function ProductDetail({ slug }: { slug: string }) {
       </div>
 
       <PromoBanner slot="productpage_banner" className="max-w-7xl" />
-      <CompleteTheLook key={product.id + companions.map((c) => c.id).join()} current={product} companions={companions} />
+      {othersLoading && !others ? <CompleteTheLookSkeleton /> : <CompleteTheLook key={product.id + companions.map((c) => c.id).join()} current={product} companions={companions} />}
       <ReviewsSection productId={product.id} reviews={reviews} />
-      {othersLoading && !others ? <ProductStripSkeleton className="pt-14" /> : <RelatedProducts products={related} wishlist={wishlist} />}
+      {othersLoading && !others ? <RelatedProductsSkeleton /> : <RelatedProducts products={related} wishlist={wishlist} />}
       <RecentlyViewed currentSlug={product.slug} />
     </div>
   );

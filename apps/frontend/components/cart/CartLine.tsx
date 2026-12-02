@@ -4,12 +4,15 @@ import type { CartItem } from "@/context/CartContext";
 import type { PricedItem } from "@/lib/types";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { Skeleton } from "@/components/ui/States";
 import { QuantityStepper } from "./QuantityStepper";
 
 interface Props {
   item: CartItem;
   /** Server price for this line (undefined while loading or when pricing failed). */
   priced?: PricedItem;
+  /** True while the server is calculating prices: placeholders keep the line's size until they arrive. */
+  pending?: boolean;
   onQty: (qty: number) => void;
   onRemove: () => void;
   onNavigate?: () => void;
@@ -17,7 +20,7 @@ interface Props {
 }
 
 /** Display comes from the stored snapshot (name, image, options); money only from the server's pricing. */
-export function CartLine({ item, priced, onQty, onRemove, onNavigate, compact }: Props) {
+export function CartLine({ item, priced, pending, onQty, onRemove, onNavigate, compact }: Props) {
   const options = item.variants ? Object.values(item.variants).map((v) => v.name) : [];
   const remove = (
     <button type="button" onClick={onRemove} aria-label={`Remove ${item.name} from cart`} className="rounded text-xs font-medium text-gold-dark underline-offset-2 hover:underline">
@@ -42,10 +45,19 @@ export function CartLine({ item, priced, onQty, onRemove, onNavigate, compact }:
           <Link href={`/products/${item.slug}`} onClick={onNavigate} className="text-sm font-semibold text-ink hover:text-gold-dark">
             {item.name}
           </Link>
-          <span className="shrink-0 text-sm font-semibold text-ink">{priced ? formatPrice(priced.lineTotal) : "…"}</span>
+          {priced ? (
+            <span className="shrink-0 text-sm font-semibold text-ink">{formatPrice(priced.lineTotal)}</span>
+          ) : pending ? (
+            <span className="shrink-0">
+              <span className="sr-only">Calculating price…</span>
+              <Skeleton className="h-5 w-16" />
+            </span>
+          ) : (
+            <span className="shrink-0 text-sm font-semibold text-ink">…</span>
+          )}
         </div>
         {options.length > 0 && <p className="text-xs text-ink/60">{options.join(" · ")}</p>}
-        {priced && <p className="text-xs text-ink/60">{formatPrice(priced.unitPrice + priced.variantTotal)} each</p>}
+        {priced ? <p className="text-xs text-ink/60">{formatPrice(priced.unitPrice + priced.variantTotal)} each</p> : pending && <Skeleton className="my-0.5 h-3 w-20" />}
         <div className="mt-auto flex items-center justify-between gap-3 pt-2">
           <QuantityStepper qty={item.qty} name={item.name} onChange={onQty} size={compact ? "sm" : "md"} />
           {remove}

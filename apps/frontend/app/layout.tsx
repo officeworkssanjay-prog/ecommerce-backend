@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <AnnouncementBar />
                   <Navbar items={navigation.header} />
                 </HideOnAdmin>
-                <main className="flex flex-1 flex-col">{children}</main>
+                <main className="page-main flex flex-1 flex-col">{children}</main>
                 <HideOnAdmin>
                   <CartDrawer />
                   <Footer {...navigation.footer} />

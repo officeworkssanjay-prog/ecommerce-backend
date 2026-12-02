@@ -12,9 +12,13 @@ interface Props {
   loading: boolean;
   /** The amounts belong to another payment method; hide them until the new ones arrive. */
   outdated?: boolean;
+  /** Lines in the cart, so the placeholder list has the real length while prices load. */
+  itemCount?: number;
+  /** Pricing failed (the page shows why). */
+  failed?: boolean;
 }
 
-function Body({ pricing, loading, outdated }: Props) {
+function Body({ pricing, loading, outdated, itemCount = 1, failed }: Props) {
   return (
     <div className="space-y-4">
       {pricing ? (
@@ -35,11 +39,22 @@ function Body({ pricing, loading, outdated }: Props) {
             </li>
           ))}
         </ul>
-      ) : (
-        <Skeleton className="h-12 w-full" />
+      ) : failed ? null : (
+        <ul aria-hidden className="space-y-3">
+          {Array.from({ length: Math.max(1, itemCount) }, (_, i) => (
+            <li key={i} className="flex items-center gap-3">
+              <Skeleton className="h-12 w-12 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-12" />
+              </div>
+              <Skeleton className="h-5 w-16" />
+            </li>
+          ))}
+        </ul>
       )}
       <div className="border-t border-sand pt-4">
-        <PriceRows pricing={outdated ? null : pricing} loading={loading} />
+        <PriceRows pricing={outdated ? null : pricing} loading={loading} failed={failed} />
       </div>
       {pricing?.couponError && <p className="text-xs text-danger">Coupon not applied: {pricing.couponError}</p>}
       <p className="flex items-center justify-center gap-1.5 text-xs text-ink/60">
@@ -50,7 +65,7 @@ function Body({ pricing, loading, outdated }: Props) {
 }
 
 /** Order summary shown on every step: a collapsible bar on mobile, a card on desktop. */
-export function CheckoutSummary({ pricing, loading, outdated }: Props) {
+export function CheckoutSummary({ pricing, loading, outdated, itemCount, failed }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -63,12 +78,12 @@ export function CheckoutSummary({ pricing, loading, outdated }: Props) {
           <span className="font-serif text-lg">{pricing && !outdated ? formatPrice(pricing.finalPayable) : "…"}</span>
         </button>
         <div id="mobile-summary" hidden={!open} className="px-4 pb-4">
-          <Body pricing={pricing} loading={loading} outdated={outdated} />
+          <Body pricing={pricing} loading={loading} outdated={outdated} itemCount={itemCount} failed={failed} />
         </div>
       </div>
       <aside aria-label="Order summary" className="hidden space-y-4 rounded-md bg-parchment p-6 lg:sticky lg:top-24 lg:block">
         <h2 className="font-serif text-xl text-ink">Order summary</h2>
-        <Body pricing={pricing} loading={loading} outdated={outdated} />
+        <Body pricing={pricing} loading={loading} outdated={outdated} itemCount={itemCount} failed={failed} />
       </aside>
     </>
   );

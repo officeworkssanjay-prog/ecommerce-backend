@@ -5,7 +5,7 @@ import { Crop, ImagePlus, Trash2, TriangleAlert } from "lucide-react";
 import type { Area } from "react-easy-crop";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { Spinner } from "@/components/ui/States";
+import { Skeleton } from "@/components/ui/States";
 import { CropDialog } from "@/components/image-crop/CropDialog";
 import type { CropFrame } from "@/components/image-crop/CropDialog";
 import { cropToFile, describeFit, loadImage } from "@/components/image-crop/cropImage";
@@ -171,7 +171,12 @@ export function ImageUpload({ value, onChange, onBusyChange, label, error, hint 
           title={crop && value ? `How it looks in the shop (${crop.ratioLabel})` : undefined}
         >
           {busy && !session ? (
-            <Spinner />
+            <>
+              <span role="status" className="sr-only">
+                Uploading…
+              </span>
+              <Skeleton className="h-full w-full rounded-none" />
+            </>
           ) : value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-full w-full object-cover" onLoad={(e) => checkShape(e.currentTarget)} />

@@ -48,7 +48,7 @@ export function AddressStep({ addresses, loading, error, reload, selectedId, onS
   };
 
   return (
-    <div className="space-y-4">
+    <div className="content-reveal space-y-4">
       <p className="text-sm text-ink/70">Choose where your jewellery should arrive.</p>
       {list.length > 0 && (
         <div role="radiogroup" aria-label="Delivery address" className="space-y-3">

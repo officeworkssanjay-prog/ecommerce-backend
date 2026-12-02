@@ -31,6 +31,7 @@ export default function FlashSalePage() {
     {
       key: "product",
       header: "Product",
+      skeleton: { image: "h-10 w-10 rounded" },
       render: (i: Item) => (
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -62,7 +63,7 @@ export default function FlashSalePage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="content-reveal space-y-6">
       <PageHeader
         title="Flash sale"
         description={current ? `Ends ${formatDateTime(current.endDate)}` : "No flash sale exists yet."}

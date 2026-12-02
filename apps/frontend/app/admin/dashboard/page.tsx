@@ -63,7 +63,7 @@ export default function AdminDashboardPage() {
       ) : stats.message && !stats.data ? (
         <ErrorState message={stats.message} onRetry={stats.reload} />
       ) : stats.data ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="content-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <StatCard label="Revenue" value={formatMoney(stats.data.totalRevenue)} icon={Wallet} hint="Paid orders only" />
           <StatCard label="Orders" value={String(stats.data.totalOrders)} icon={ShoppingBag} />
           <StatCard label="Pending orders" value={String(stats.data.pendingOrders)} icon={Clock} hint="Waiting to be processed" />

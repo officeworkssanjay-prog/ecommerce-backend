@@ -10,12 +10,15 @@ import { FreeShippingBar } from "@/components/cart/FreeShippingBar";
 import { OrderSummary } from "@/components/cart/OrderSummary";
 import { useCartPricing } from "@/components/cart/useCartPricing";
 import { formatPrice } from "@/lib/format";
-import { PriceSkeleton } from "@/components/ui/Skeletons";
+import { CartPageSkeleton, PriceSkeleton } from "@/components/ui/Skeletons";
 
 export default function CartPage() {
   const { confirm } = useFeedback();
-  const { cart, pricing, loading, error, cartProblem, message, reload, rules, couponCode, setCouponCode } = useCartPricing();
-  const { items, updateQuantity, removeItem, clearCart, totalItems } = cart;
+  const { cart, pricing, loading, error, cartProblem, message, reload, rules, rulesLoading, couponCode, setCouponCode } = useCartPricing();
+  const { items, ready, updateQuantity, removeItem, clearCart, totalItems } = cart;
+
+  // The saved cart is read after the page mounts: until then "empty" is not known yet.
+  if (!ready) return <CartPageSkeleton />;
 
   if (items.length === 0) {
     return (
@@ -29,9 +32,11 @@ export default function CartPage() {
     if (await confirm({ title: "Clear your cart?", message: "All items will be removed.", confirmLabel: "Clear cart", danger: true })) clearCart();
   };
   const blocked = !pricing || !!error;
+  // Prices are on their way (also during the short wait before the request): keep placeholders up.
+  const pricesPending = loading || (!pricing && !error);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+    <div className="content-reveal mx-auto max-w-7xl space-y-6 px-4 py-10 pb-28 sm:px-6 lg:px-8 lg:pb-10">
       <nav aria-label="Checkout progress" className="text-xs text-ink/60">
         <ol className="flex items-center gap-2">
           <li aria-current="step" className="flex items-center gap-1.5 font-semibold text-ink">
@@ -51,7 +56,7 @@ export default function CartPage() {
         </p>
       </div>
 
-      <FreeShippingBar pricing={pricing} rules={rules} />
+      <FreeShippingBar pricing={pricing} rules={rules} rulesLoading={rulesLoading} pricingLoading={pricesPending} />
       {error && <CartProblemBanner message={message} cartProblem={cartProblem} items={items} onRemove={removeItem} onRetry={reload} />}
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
@@ -62,6 +67,7 @@ export default function CartPage() {
                 key={item.id}
                 item={item}
                 priced={pricedFor(index, item, pricing?.items)}
+                pending={pricesPending}
                 onQty={(q) => updateQuantity(item.id, q)}
                 onRemove={() => removeItem(item.id)}
               />
@@ -86,6 +92,7 @@ export default function CartPage() {
             onCoupon={setCouponCode}
             blocked={blocked}
             blockedReason={error && cartProblem ? "Remove the unavailable item before checking out." : null}
+            failed={!!error}
           />
         </div>
       </div>

@@ -26,6 +26,11 @@ export interface Column<T> {
   /** Cell renderer. Defaults to row[key]. */
   render?: (row: T) => ReactNode;
   className?: string;
+  /**
+   * Loading placeholder for a cell that shows a picture: the picture's size classes (e.g. "h-12 w-12"),
+   * and whether text sits beside it (default true). Other cells get a text bar.
+   */
+  skeleton?: { image: string; text?: boolean };
 }
 
 const PAGE_SIZE = 25;
@@ -67,6 +72,7 @@ export function DataTable<T extends { id: string }>({
   const showSkeleton = loading && (rows?.length ?? 0) === 0;
   return (
     <div className="space-y-4">
+      {searchText && showSkeleton && <Skeleton className="h-10 w-full sm:w-72" />}
       {searchText && (rows?.length ?? 0) > 0 && (
         <SearchBox
           label={searchLabel}
@@ -98,13 +104,20 @@ export function DataTable<T extends { id: string }>({
                   <tr key={i}>
                     {columns.map((c) => (
                       <td key={c.key} className="px-4 py-3">
-                        <Skeleton className="h-4 w-full max-w-[10rem]" />
+                        {c.skeleton ? (
+                          <div className="flex items-center gap-3">
+                            <Skeleton className={cn("shrink-0", c.skeleton.image)} />
+                            {c.skeleton.text !== false && <Skeleton className="h-4 w-full max-w-[10rem]" />}
+                          </div>
+                        ) : (
+                          <Skeleton className="h-4 w-full max-w-[10rem]" />
+                        )}
                       </td>
                     ))}
                   </tr>
                 ))
               : shown.map((row) => (
-                  <tr key={row.id} className="hover:bg-cream/70">
+                  <tr key={row.id} className="content-reveal hover:bg-cream/70">
                     {columns.map((c) => (
                       <td key={c.key} className={cn("px-4 py-3 align-middle text-ink", c.className)}>
                         {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}

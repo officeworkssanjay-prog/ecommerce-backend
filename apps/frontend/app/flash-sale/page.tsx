@@ -23,7 +23,7 @@ function FlashSaleContent({ sale }: { sale: FlashSale }) {
   if (time.expired) return <NoSale />;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="content-reveal mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-6 lg:px-8">
       <div className="relative overflow-hidden rounded-3xl border border-gold-dark/40 bg-gradient-to-r from-gold-dark via-ink to-ink-deep p-8 text-white shadow-2xl sm:p-14">
         <div className="flex flex-col items-center justify-between gap-8 lg:flex-row">
           <div className="max-w-xl space-y-4 text-center lg:text-left">
@@ -70,7 +70,7 @@ function FlashSaleContent({ sale }: { sale: FlashSale }) {
 
 function NoSale() {
   return (
-    <div className="mx-auto max-w-3xl py-12">
+    <div className="content-reveal mx-auto max-w-3xl py-12">
       <EmptyState
         icon={<Flame className="h-10 w-10" aria-hidden />}
         title="No flash sale is running right now"

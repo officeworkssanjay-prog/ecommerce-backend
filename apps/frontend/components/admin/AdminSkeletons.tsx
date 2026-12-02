@@ -4,14 +4,14 @@ import { FieldSkeleton, SkeletonRegion } from "@/components/ui/Skeletons";
 
 const times = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-function HeaderShapes() {
+function HeaderShapes({ action = true }: { action?: boolean }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-2">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <Skeleton className="h-10 w-36" />
+      {action && <Skeleton className="h-10 w-36" />}
     </div>
   );
 }
@@ -128,6 +128,94 @@ export function AdminShellSkeleton() {
         <div className="px-4 py-6 sm:px-8 sm:py-8">
           <HeaderShapes />
           <TableShapes />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Heading and one form card (e.g. the footer settings). */
+export function AdminSingleFormPageSkeleton({ fields = 6 }: { fields?: number }) {
+  return (
+    <SkeletonRegion>
+      <HeaderShapes action={false} />
+      <div className="max-w-4xl">
+        <FormShapes fields={fields} />
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Dashboard: heading, the five figure cards and the recent orders table. */
+export function AdminDashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <HeaderShapes action={false} />
+      <AdminStatsSkeleton />
+      <div aria-hidden>
+        <TableShapes rows={5} />
+      </div>
+    </div>
+  );
+}
+
+/** Customer chat: heading, then the conversation list beside the message pane. */
+export function AdminChatSkeleton() {
+  return (
+    <SkeletonRegion label="Loading conversations…">
+      <HeaderShapes action={false} />
+      <div className="overflow-hidden rounded-lg border border-sand bg-white lg:grid lg:h-[calc(100dvh-13.5rem)] lg:min-h-[26rem] lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="divide-y divide-sand lg:border-r lg:border-sand">
+          {times(5).map((i) => (
+            <div key={i} className="flex items-center gap-3 px-4 py-3">
+              <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-4/5" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden flex-col items-center justify-center gap-3 lg:flex">
+          <Skeleton className="h-10 w-10" />
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** A printable sheet (invoice or label) while the orders load. */
+export function AdminPrintSheetSkeleton({ label = false }: { label?: boolean }) {
+  return (
+    <SkeletonRegion label="Preparing documents…">
+      <div className={cn("mx-auto bg-white shadow-card", label ? "h-[150mm] w-[100mm] p-[5mm]" : "w-[210mm] p-[8mm]")}>
+        <div className="flex items-start justify-between gap-6">
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-3 w-56" />
+            <Skeleton className="h-3 w-48" />
+          </div>
+          <Skeleton className={label ? "h-16 w-24" : "h-10 w-32"} />
+        </div>
+        <div className="mt-8 grid grid-cols-2 gap-6">
+          {times(2).map((i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 space-y-3">
+          {times(label ? 2 : 5).map((i) => (
+            <Skeleton key={i} className="h-5 w-full" />
+          ))}
+        </div>
+        <div className="mt-6 ml-auto w-1/2 space-y-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-6 w-full" />
         </div>
       </div>
     </SkeletonRegion>

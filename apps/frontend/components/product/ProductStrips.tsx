@@ -5,7 +5,7 @@ import type { Product } from "@/lib/types";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { effectivePrice, formatPrice } from "@/lib/format";
-import { ProductStripSkeleton } from "@/components/ui/Skeletons";
+import { RecentlyViewedSkeleton } from "@/components/ui/Skeletons";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { useRecentlyViewed } from "./useRecentlyViewed";
 
@@ -47,11 +47,11 @@ export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
     { enabled: slugs.length > 0 }
   );
   const products = slugs.length > 0 ? (data ?? []) : [];
-  if (loading && !data) return <ProductStripSkeleton />;
+  if (loading && !data) return <RecentlyViewedSkeleton count={slugs.length} />;
   if (products.length === 0) return null;
 
   return (
-    <section aria-labelledby="recent-heading" className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+    <section aria-labelledby="recent-heading" className="content-reveal mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
       <h2 id="recent-heading" className="font-serif text-2xl text-ink">
         Recently viewed
       </h2>

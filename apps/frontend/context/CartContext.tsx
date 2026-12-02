@@ -28,6 +28,8 @@ export interface ApiCartItem {
 
 interface CartContextType {
   items: CartItem[];
+  /** False until the saved cart has been read from this browser; until then `items` is empty but not known to be. */
+  ready: boolean;
   isCartOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
@@ -127,6 +129,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const subTotal = items.reduce((sum, i) => sum + (i.price + i.variantTotal) * i.qty, 0);
     return {
       items,
+      ready: initialized,
       isCartOpen,
       openCart: () => setIsCartOpen(true),
       closeCart: () => setIsCartOpen(false),
@@ -138,7 +141,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       totalItems: items.reduce((sum, i) => sum + i.qty, 0),
       toApiItems,
     };
-  }, [items, isCartOpen, addItem, removeItem, updateQuantity, clearCart, toApiItems]);
+  }, [items, initialized, isCartOpen, addItem, removeItem, updateQuantity, clearCart, toApiItems]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

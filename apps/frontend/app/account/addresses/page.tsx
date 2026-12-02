@@ -75,7 +75,7 @@ export default function UserAddressesPage() {
       ) : list.length === 0 ? (
         <EmptyState icon={<MapPin className="h-10 w-10" aria-hidden />} title="No saved addresses" description="Add an address to speed up checkout." />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="content-reveal grid gap-4 sm:grid-cols-2">
           {list.map((a) => (
             <li key={a.id} className="space-y-3 rounded-2xl border border-sand bg-white p-5 text-sm">
               <div className="flex items-center gap-2">

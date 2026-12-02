@@ -35,7 +35,7 @@ export default function UserReviewsPage() {
           }
         />
       ) : (
-        <ul className="space-y-4">
+        <ul className="content-reveal space-y-4">
           {reviews.data.map((r) => (
             <li key={r.id} className="space-y-2 rounded-2xl border border-sand bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">

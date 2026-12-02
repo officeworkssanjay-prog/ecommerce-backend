@@ -31,7 +31,7 @@ export function ConfirmationView({ order, firstName }: { order: Order; firstName
   const Icon = cancelled ? XCircle : awaitingPayment ? Clock : Check;
 
   return (
-    <div className="bg-cream">
+    <div className="content-reveal bg-cream">
       <div className="mx-auto max-w-5xl space-y-8 px-4 py-12 sm:px-6 lg:py-16">
         <header className="space-y-3 text-center" role="status">
           <span className={cn("mx-auto flex h-14 w-14 items-center justify-center rounded-full text-ink-deep", cancelled ? "bg-sand" : awaitingPayment ? "bg-sand" : "bg-gold")}>
