@@ -2,7 +2,7 @@ import type { Area } from "react-easy-crop";
 
 /** Longest side of a cropped image. Bigger crops are scaled down; smaller ones are never enlarged. */
 const MAX_SIDE = 2000;
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 /** Loads an image so its pixels can be read by a canvas (same-origin uploads, blob: URLs, or CORS-enabled hosts). */
 export function loadImage(src: string): Promise<HTMLImageElement> {
@@ -58,7 +58,7 @@ export async function cropToFile(img: HTMLImageElement, area: Area, sourceType: 
     blob = await toBlob(canvas, type, 0.9);
   }
   if (blob.size > MAX_BYTES) blob = await toBlob(canvas, "image/jpeg", 0.75);
-  if (blob.size > MAX_BYTES) throw new Error("The cropped image is still larger than 5MB. Try a smaller photo.");
+  if (blob.size > MAX_BYTES) throw new Error("The cropped image is still larger than 4MB. Try a smaller photo.");
 
   const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
   return new File([blob], `${name.replace(/\.[^.]+$/, "") || "image"}-cropped.${ext}`, { type: blob.type });

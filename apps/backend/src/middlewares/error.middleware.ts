@@ -49,7 +49,7 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   }
 
   if (err?.name === "MulterError") {
-    const message = err.code === "LIMIT_FILE_SIZE" ? "Image must be 5MB or smaller" : "Invalid file upload";
+    const message = err.code === "LIMIT_FILE_SIZE" ? "Image must be 4MB or smaller" : "Invalid file upload";
     return res.status(400).json({ success: false, message });
   }
 

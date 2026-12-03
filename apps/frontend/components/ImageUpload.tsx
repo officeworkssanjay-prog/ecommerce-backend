@@ -10,7 +10,7 @@ import { CropDialog } from "@/components/image-crop/CropDialog";
 import type { CropFrame } from "@/components/image-crop/CropDialog";
 import { cropToFile, describeFit, loadImage } from "@/components/image-crop/cropImage";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 export type { CropFrame };
@@ -41,8 +41,8 @@ interface CropSession {
   existing: boolean;
 }
 
-/** Uploads to POST /upload (PNG, JPEG, WebP or GIF up to 5MB) and reports the stored URL. */
-export function ImageUpload({ value, onChange, onBusyChange, label, error, hint = "PNG, JPEG, WebP or GIF, up to 5MB", className, crop }: ImageUploadProps) {
+/** Uploads to POST /upload (PNG, JPEG, WebP or GIF up to 4MB) and reports the stored URL. */
+export function ImageUpload({ value, onChange, onBusyChange, label, error, hint = "PNG, JPEG, WebP or GIF, up to 4MB", className, crop }: ImageUploadProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -94,7 +94,7 @@ export function ImageUpload({ value, onChange, onBusyChange, label, error, hint 
     if (!file) return;
     setLocalError(null);
     if (!TYPES.includes(file.type)) return setLocalError("Choose a PNG, JPEG, WebP or GIF image");
-    if (file.size > MAX_BYTES) return setLocalError("Image must be 5MB or smaller");
+    if (file.size > MAX_BYTES) return setLocalError("Image must be 4MB or smaller");
 
     if (crop) {
       setSession({ src: URL.createObjectURL(file), file, type: file.type, existing: false });
