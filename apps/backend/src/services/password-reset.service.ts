@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { prisma, Prisma } from "@ecommerce/database";
 import { AuthUserSession } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
