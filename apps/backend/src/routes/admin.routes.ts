@@ -49,7 +49,9 @@ import {
   UpdateSubCategorySchema,
   UpdateUserStatusSchema,
 } from "@ecommerce/shared-types";
+import { ReportCodQuerySchema, ReportCodUnreconciledQuerySchema, ReportCustomersQuerySchema, ReportGstQuerySchema, ReportOrdersExportQuerySchema } from "@ecommerce/shared-types";
 import { AdminController as C } from "../controllers/admin.controller";
+import { ReportsController as R } from "../controllers/reports.controller";
 import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
@@ -80,6 +82,16 @@ function resource(
 router.get("/dashboard", C.getDashboard);
 router.get("/dashboard/sales", validate({ query: DashboardRangeQuerySchema }), C.getDashboardSales);
 router.get("/dashboard/top", validate({ query: DashboardRangeQuerySchema }), C.getDashboardTop);
+
+// 1b. Reports
+router.get("/reports/orders.csv", validate({ query: ReportOrdersExportQuerySchema }), R.exportOrders);
+router.get("/reports/gst", validate({ query: ReportGstQuerySchema }), R.getGst);
+router.get("/reports/gst.csv", validate({ query: ReportGstQuerySchema }), R.exportGst);
+router.get("/reports/customers", validate({ query: ReportCustomersQuerySchema }), R.getCustomers);
+router.get("/reports/customers.csv", validate({ query: ReportCustomersQuerySchema }), R.exportCustomers);
+router.get("/reports/cod", validate({ query: ReportCodQuerySchema }), R.getCod);
+router.get("/reports/cod/unreconciled", validate({ query: ReportCodUnreconciledQuerySchema }), R.getCodUnreconciled);
+router.get("/reports/cod/unreconciled.csv", R.exportCodUnreconciled);
 
 // 2. User & Customer Management
 router.get("/users", validate({ query: AdminUsersQuerySchema }), C.getUsers);

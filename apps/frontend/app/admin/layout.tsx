@@ -7,6 +7,7 @@ import {
   BadgePercent,
   BookOpen,
   Boxes,
+  FileSpreadsheet,
   FileText,
   FolderTree,
   ExternalLink,
@@ -42,7 +43,13 @@ import { useChatUnread } from "@/components/admin/chat/useChatUnread";
 import { cn } from "@/lib/cn";
 
 const NAV = [
-  { group: "Overview", items: [{ href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    group: "Overview",
+    items: [
+      { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/admin/reports", label: "Reports", icon: FileSpreadsheet },
+    ],
+  },
   {
     group: "Sales",
     items: [

@@ -19,6 +19,7 @@ import { SearchBox } from "@/components/admin/SearchBox";
 import type { Column } from "@/components/admin/AdminKit";
 import { OrderDetailModal } from "@/components/admin/orders/OrderDetailModal";
 import { ORDER_STATUSES } from "@/components/admin/orders/transitions";
+import { ExportOrdersControls } from "@/components/admin/reports/ExportOrdersControls";
 
 const MAX_PRINT = 50;
 
@@ -138,6 +139,7 @@ function OrdersView() {
             setPage(1);
           }}
         />
+        <ExportOrdersControls status={status} />
         {allIds.length > 0 && (
           <label className="flex items-center gap-2 text-sm text-ink/80">
             <input type="checkbox" className="h-4 w-4 accent-gold-dark" checked={allPicked} onChange={(e) => setChecked(new Set(e.target.checked ? allIds : []))} />

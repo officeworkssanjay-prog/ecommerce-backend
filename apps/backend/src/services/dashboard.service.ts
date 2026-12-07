@@ -6,7 +6,7 @@ export const LOW_STOCK_AT = 5;
 export const STALE_PENDING_HOURS = 48;
 
 /** The store's time zone, so "today" starts at the shop's midnight rather than the server's. */
-async function storeTimeZone(): Promise<string> {
+export async function storeTimeZone(): Promise<string> {
   const setting = await prisma.generalSetting.findFirst({ select: { timeZone: true } });
   return setting?.timeZone || "Asia/Kolkata";
 }
@@ -21,7 +21,7 @@ const num = (v: unknown) => Number(v ?? 0);
  * An order counts as a sale when it is not cancelled and is either cash on delivery or already paid;
  * an online order whose payment never went through is not a sale.
  */
-const isSale = (o = Prisma.sql`"Order"`) =>
+export const isSale = (o = Prisma.sql`"Order"`) =>
   Prisma.sql`(${o}."orderStatus" <> 'CANCELED' AND (${o}."paymentMethod" = 'COD' OR ${o}."paymentStatus" = 'PAID'))`;
 
 interface PeriodRow {
