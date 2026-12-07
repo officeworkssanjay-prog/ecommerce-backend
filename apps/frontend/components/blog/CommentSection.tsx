@@ -71,7 +71,14 @@ export function CommentSection({ blogId, initial }: { blogId: string; initial: C
       </ul>
 
       {loading ? (
-        <Skeleton className="h-40 w-full rounded-3xl" />
+        <div aria-hidden className="space-y-4 rounded-3xl border border-sand bg-parchment/30 p-6">
+          <Skeleton className="h-4 w-40" />
+          <div className="space-y-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-[86px] w-full" />
+          </div>
+          <Skeleton className="h-10 w-36" />
+        </div>
       ) : user ? (
         <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-3xl border border-sand bg-parchment/30 p-6">
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink">Share your thoughts</h3>

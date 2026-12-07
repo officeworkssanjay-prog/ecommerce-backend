@@ -6,6 +6,10 @@ export type ProductValues = z.input<typeof CreateProductAdminSchema>;
 export type ProductOutput = z.output<typeof CreateProductAdminSchema>;
 
 export const MAX_PHOTOS = 8;
+
+/** Product photos are shown in a 4:5 frame in the shop (product cards and the product page). */
+export const PRODUCT_PHOTO_FRAME = { aspect: 4 / 5, ratioLabel: "4:5", frameName: "Product card" };
+export const PRODUCT_PHOTO_HINT = "Best as a 4:5 portrait, about 1200 × 1500 px. PNG, JPEG, WebP or GIF, up to 4MB";
 export const MAX_GROUPS = 5;
 export const MAX_ITEMS = 30;
 

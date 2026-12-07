@@ -24,5 +24,5 @@ export function useCartPricing(extra: { paymentMethod?: "COD" | "RAZORPAY"; gift
   // A rejected shipping choice (no longer eligible) falls back to the server's automatic pick.
   if (shippingRuleId && state.error && /shipping method/i.test(state.error.message)) setShippingRuleId(undefined);
 
-  return { cart, couponCode, setCouponCode, shippingRuleId, setShippingRuleId, rules: rules.data ?? [], ...state };
+  return { cart, couponCode, setCouponCode, shippingRuleId, setShippingRuleId, rules: rules.data ?? [], rulesLoading: rules.loading, ...state };
 }

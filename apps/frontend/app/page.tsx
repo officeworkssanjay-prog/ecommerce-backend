@@ -16,6 +16,7 @@ import { MostLoved } from "@/components/home/MostLoved";
 import { FestiveSale } from "@/components/home/FestiveSale";
 import { BrandStory } from "@/components/home/BrandStory";
 import { BridalBanner, InstagramStrip, Testimonials } from "@/components/home/SocialSections";
+import { BrandStrip, CustomerReviews, JournalPreview, ShopByPrice } from "@/components/home/DiscoverSections";
 import { PromoBanner } from "@/components/PromoBanner";
 import type { HomeData } from "@/components/home/types";
 
@@ -32,12 +33,17 @@ export default function HomePage() {
     categories: (s, home) => <CategoryGrid categories={home.categories} eyebrow={s.eyebrow} heading={s.heading} />,
     banner: () => <PromoBanner slot="homepage_banner_section_one" />,
     curated: (s) => <CuratedGrid cards={content.curated.items} eyebrow={s.eyebrow} heading={s.heading} />,
+    arrivals: (s, home) => <MostLoved products={home.newArrivals} eyebrow={s.eyebrow} heading={s.heading} linkHref="/products?sort=newest" background="white" />,
     occasions: (s) => <Occasions cards={content.occasions.items} eyebrow={s.eyebrow} heading={s.heading} />,
+    prices: (s) => <ShopByPrice eyebrow={s.eyebrow} heading={s.heading} />,
     loved: (s, home) => <MostLoved products={home.bestSellers?.length ? home.bestSellers : home.featuredProducts} eyebrow={s.eyebrow} heading={s.heading} />,
     sale: (s, home) => <FestiveSale flashSale={home.flashSale} eyebrow={s.eyebrow} heading={s.heading} />,
     story: () => <BrandStory />,
+    brands: (s, home) => <BrandStrip brands={home.brands} eyebrow={s.eyebrow} heading={s.heading} />,
     bridal: () => <BridalBanner />,
+    reviews: (s, home) => <CustomerReviews reviews={home.reviews ?? []} eyebrow={s.eyebrow} heading={s.heading} />,
     testimonials: (s) => <Testimonials eyebrow={s.eyebrow} heading={s.heading} />,
+    journal: (s, home) => <JournalPreview blogs={home.blogs ?? []} eyebrow={s.eyebrow} heading={s.heading} />,
     instagram: () => <InstagramStrip />,
   };
 
@@ -48,7 +54,7 @@ export default function HomePage() {
       ) : !data ? (
         <ErrorState message={message} onRetry={reload} />
       ) : (
-        sections.map((s) => <Fragment key={s.id}>{render[s.id](s, data)}</Fragment>)
+        <div className="content-reveal">{sections.map((s) => <Fragment key={s.id}>{render[s.id](s, data)}</Fragment>)}</div>
       )}
     </div>
   );

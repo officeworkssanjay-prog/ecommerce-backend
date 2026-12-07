@@ -16,11 +16,12 @@ export default function AdminContentPage() {
   const { data, loading, message, reload } = useApi(async () => (await api.get<StoreContent>("/admin/content")).data);
   const categories = useApi(async () => (await api.get<CategoryOption[]>("/admin/categories")).data);
   const [tab, setTab] = useState(CONTENT_GROUPS[0].id);
-  if (loading && !data) return <AdminFormsPageSkeleton />;
+  // Category pickers inside the forms need the list: wait for it too, so they never show empty.
+  if ((loading && !data) || (categories.loading && !categories.data)) return <AdminFormsPageSkeleton />;
   if (!data) return <ErrorState message={message} onRetry={reload} />;
 
   return (
-    <div>
+    <div className="content-reveal">
       <PageHeader title="Store content" description="Texts, photos and colours of the store. Every section is saved on its own." />
       <div role="group" aria-label="Part of the store" className="mb-6 flex flex-wrap gap-2">
         {CONTENT_GROUPS.map((g) => (

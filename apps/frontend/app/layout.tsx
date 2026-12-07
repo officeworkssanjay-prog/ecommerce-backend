@@ -8,6 +8,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { HideOnAdmin } from "@/components/HideOnAdmin";
+import { WhatsAppButton } from "@/components/whatsapp/WhatsAppButton";
 import { StoreProvider } from "@/context/StoreContext";
 import { getNavigation } from "@/lib/navigation";
 import { getStoreInfo } from "@/lib/storeContent";
@@ -37,9 +38,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <AnnouncementBar />
                   <Navbar items={navigation.header} />
                 </HideOnAdmin>
-                <main className="flex flex-1 flex-col">{children}</main>
+                <main className="page-main flex flex-1 flex-col">{children}</main>
                 <HideOnAdmin>
                   <CartDrawer />
+                  <WhatsAppButton />
                   <Footer {...navigation.footer} />
                 </HideOnAdmin>
               </FeedbackProvider>

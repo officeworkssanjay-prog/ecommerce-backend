@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd ../.. && npx prisma generate --schema packages/database/prisma/schema.prisma && npx turbo run build --filter=@ecommerce/database --filter=@ecommerce/shared-types"
+}

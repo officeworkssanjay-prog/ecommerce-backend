@@ -39,6 +39,17 @@ body {
   font-family: var(--font-sans);
 }
 
+/*
+ * Pages sit in a flex column. There a centred box (mx-auto) would shrink to its content, so a page
+ * would change width as data arrives. Each page fills the width (its own max-width still applies).
+ * In the base layer so a page that sets its own width keeps it.
+ */
+@layer base {
+  .page-main > * {
+    width: 100%;
+  }
+}
+
 /* Keyboard focus is always visible */
 :focus-visible {
   outline: 2px solid var(--color-gold);
@@ -51,5 +62,62 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Skeleton loading: one look for every placeholder on the site.
+ * A soft highlight sweeps across the block (the shimmer). The block keeps the exact size the caller
+ * gives it, so nothing shrinks or moves when the real content replaces it.
+ * In the components layer so a caller's utilities (position, rounding, colour) still win.
+ */
+@layer components {
+  .skeleton {
+    --skeleton-highlight: rgb(255 255 255 / 0.55);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .skeleton-dark {
+    --skeleton-highlight: rgb(255 255 255 / 0.09);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, var(--skeleton-highlight) 50%, transparent 100%);
+    animation: skeleton-shimmer 1.6s ease-in-out infinite;
+  }
+
+  /* Real content fades in where a skeleton was, instead of popping in. */
+  .content-reveal {
+    animation: content-reveal 0.35s ease-out backwards; /* "backwards": nothing stays applied afterwards, so no lasting stacking context traps modals under the sticky header */
+  }
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes content-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* No sweeping or fading for people who ask for less motion: the blocks stay still. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+  .content-reveal {
+    animation: none;
   }
 }

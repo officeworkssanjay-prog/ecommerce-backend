@@ -12,7 +12,7 @@ import type { PrintData } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/States";
-import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
+import { AdminPrintSheetSkeleton } from "@/components/admin/AdminSkeletons";
 import { Invoice } from "@/components/admin/orders/print/Invoice";
 import { ShippingLabel } from "@/components/admin/orders/print/ShippingLabel";
 
@@ -102,7 +102,7 @@ function PrintView() {
         ) : message && !data ? (
           <ErrorState message={message} onRetry={reload} />
         ) : loading && !data ? (
-          <AdminPageSkeleton />
+          <AdminPrintSheetSkeleton label={type === "label"} />
         ) : ready.length === 0 ? (
           <EmptyState title="Nothing to print" />
         ) : (
@@ -133,7 +133,7 @@ function PrintView() {
 
 export default function PrintOrdersPage() {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense fallback={<AdminPrintSheetSkeleton />}>
       <PrintView />
     </Suspense>
   );

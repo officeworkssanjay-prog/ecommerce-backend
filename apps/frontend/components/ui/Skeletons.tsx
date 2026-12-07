@@ -113,45 +113,42 @@ export function ProductDetailSkeleton() {
     <SkeletonRegion label="Loading product…" className={cn(container, "space-y-6 py-6")}>
       <Skeleton className="h-4 w-64 max-w-full" />
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-14">
-        <div className="flex flex-col gap-3 lg:flex-row-reverse lg:gap-4">
-          <Skeleton className="aspect-[4/5] w-full flex-1 rounded-none" />
-          <div className="hidden flex-col gap-3 lg:flex">
-            {times(4, (i) => (
-              <Skeleton key={i} className="h-20 w-16" />
+        {/* One photo, like a product without extra photos: the page can't know how many there are yet. */}
+        <Skeleton className="aspect-[4/5] w-full rounded-none" />
+        <div>
+          <Skeleton className="mt-2 h-3 w-24" />
+          <Skeleton className="mt-4 h-10 w-4/5" />
+          <Skeleton className="mt-3 h-4 w-full" />
+          <Skeleton className="mt-8 h-8 w-32" />
+          <Skeleton className="mt-2 h-3 w-28" />
+          <div className="mt-6 flex items-center gap-4">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-9 w-28" />
+          </div>
+          <div className="mt-6 flex gap-3">
+            <Skeleton className="h-12 flex-1" />
+            <Skeleton className="h-12 flex-1" />
+            <Skeleton className="h-12 w-12 shrink-0" />
+          </div>
+          <Skeleton className="mt-8 h-4 w-32" />
+          <div className="mt-3 flex gap-2">
+            <Skeleton className="h-10 flex-1" />
+            <Skeleton className="h-10 w-24" />
+          </div>
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {times(3, (i) => (
+              <Skeleton key={i} className="h-14 w-full" />
+            ))}
+          </div>
+          <div className="mt-6 divide-y divide-sand border-t border-sand">
+            {times(3, (i) => (
+              <div key={i} className="flex items-center justify-between py-5">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-4 w-4" />
+              </div>
             ))}
           </div>
         </div>
-        <div className="space-y-6">
-          <div className="space-y-3">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-10 w-4/5" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
-          <Skeleton className="h-9 w-40" />
-          <div className="flex gap-3">
-            <Skeleton className="h-12 w-28" />
-            <Skeleton className="h-12 flex-1" />
-          </div>
-          <Skeleton className="h-12 w-full" />
-          {times(3, (i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
-        </div>
-      </div>
-    </SkeletonRegion>
-  );
-}
-
-/** Row of product cards used for "You may also like" and "Recently viewed". */
-export function ProductStripSkeleton({ count = 4, className }: { count?: number; className?: string }) {
-  return (
-    <SkeletonRegion label="Loading products…" className={cn(container, "pb-14", className)}>
-      <Skeleton className="h-8 w-56" />
-      <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
-        {times(count, (i) => (
-          <ProductCardSkeleton key={i} />
-        ))}
       </div>
     </SkeletonRegion>
   );
@@ -305,11 +302,12 @@ export function AuthSkeleton({ fields = 2 }: { fields?: number }) {
 }
 
 /** A label above an input. */
-export function FieldSkeleton({ className }: { className?: string }) {
+export function FieldSkeleton({ className, hint }: { className?: string; hint?: boolean }) {
   return (
     <div aria-hidden className={cn("space-y-2", className)}>
       <Skeleton className="h-3 w-24" />
       <Skeleton className="h-10 w-full" />
+      {hint && <Skeleton className="h-3 w-48 max-w-full" />}
     </div>
   );
 }
@@ -327,11 +325,42 @@ export function FormCardSkeleton({ fields = 3 }: { fields?: number }) {
   );
 }
 
+/** The profile form (photo upload, email, name, phone) and the change-password form. */
+function ProfileCardsSkeleton() {
+  return (
+    <>
+      <div aria-hidden className="space-y-4 rounded-3xl border border-sand bg-white p-6">
+        <Skeleton className="h-7 w-24" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-3 w-28" />
+          <div className="flex items-center gap-4 rounded-md border border-dashed border-sand p-3">
+            <Skeleton className="h-20 w-20 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-8 w-32" />
+              <Skeleton className="h-3 w-48 max-w-full" />
+            </div>
+          </div>
+        </div>
+        <FieldSkeleton hint />
+        <FieldSkeleton />
+        <FieldSkeleton hint />
+        <Skeleton className="h-10 w-36" />
+      </div>
+      <div aria-hidden className="space-y-4 rounded-3xl border border-sand bg-white p-6">
+        <Skeleton className="h-7 w-44" />
+        <FieldSkeleton />
+        <FieldSkeleton hint />
+        <FieldSkeleton />
+        <Skeleton className="h-10 w-44" />
+      </div>
+    </>
+  );
+}
+
 export function ProfileSkeleton() {
   return (
     <SkeletonRegion label="Loading your profile…" className="grid gap-6 lg:grid-cols-2">
-      <FormCardSkeleton />
-      <FormCardSkeleton />
+      <ProfileCardsSkeleton />
     </SkeletonRegion>
   );
 }
@@ -476,5 +505,316 @@ export function PriceSkeleton({ className }: { className?: string }) {
       <span className="sr-only">Calculating…</span>
       <Skeleton className={cn("h-5 w-16", className)} />
     </span>
+  );
+}
+
+/** One cart line: photo, name and price, options, quantity stepper and remove link. */
+export function CartLineSkeleton({ compact }: { compact?: boolean }) {
+  return (
+    <li aria-hidden className={cn("flex gap-4", compact ? "py-4" : "rounded-md border border-sand bg-white p-4 sm:p-5")}>
+      <Skeleton className={cn("shrink-0", compact ? "h-20 w-20" : "h-24 w-24 sm:h-[90px] sm:w-[90px]")} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-start justify-between gap-3">
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-5 w-16" />
+        </div>
+        <Skeleton className="h-4 w-24" />
+        <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+          <Skeleton className={compact ? "h-8 w-24" : "h-10 w-28"} />
+          <Skeleton className="h-4 w-14" />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Steps, heading, cart lines and the order summary of /cart, shown until the saved cart is read. */
+export function CartPageSkeleton() {
+  return (
+    <SkeletonRegion label="Loading your cart…" className="mx-auto max-w-7xl space-y-6 px-4 py-10 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+      <Skeleton className="h-4 w-44" />
+      <div className="flex items-baseline justify-between gap-4">
+        <Skeleton className="h-9 w-64 max-w-full sm:h-10" />
+        <Skeleton className="h-5 w-16" />
+      </div>
+      <Skeleton className="h-12 w-full" />
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <ul className="space-y-3">
+            {times(2, (i) => (
+              <CartLineSkeleton key={i} />
+            ))}
+          </ul>
+          <Skeleton className="h-4 w-72 max-w-full" />
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        </div>
+        <div className="lg:col-span-4">
+          <div className="space-y-5 rounded-md bg-parchment p-6">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-10 w-full" />
+            <div className="space-y-3 border-t border-sand pt-4">
+              {times(3, (i) => (
+                <div key={i} className="flex justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+              ))}
+              <div className="flex justify-between pt-2">
+                <Skeleton className="h-6 w-20" />
+                <Skeleton className="h-6 w-24" />
+              </div>
+            </div>
+            <Skeleton className="hidden h-12 w-full lg:block" />
+            <Skeleton className="mx-auto h-4 w-40" />
+          </div>
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** The shared top of /account pages: back link, title, description and an action button. */
+export function AccountHeaderSkeleton({ action = true }: { action?: boolean }) {
+  return (
+    <div aria-hidden className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-9 w-64 max-w-full" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      {action && <Skeleton className="h-10 w-32" />}
+    </div>
+  );
+}
+
+const accountPage = "mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6 lg:px-8";
+
+/** /account: header, the four section cards and the profile forms. */
+export function AccountOverviewSkeleton() {
+  return (
+    <SkeletonRegion label="Loading your account…" className={accountPage}>
+      <AccountHeaderSkeleton />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {times(4, (i) => (
+          <div key={i} className="space-y-2 rounded-2xl border border-sand bg-white p-5">
+            <Skeleton className="mb-3 h-6 w-6" />
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="h-3 w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <ProfileCardsSkeleton />
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Any /account/* list page while its code loads: header and list cards. */
+export function AccountListSkeleton() {
+  return (
+    <SkeletonRegion label="Loading…" className={accountPage}>
+      <AccountHeaderSkeleton />
+      <div className="space-y-4">
+        {times(3, (i) => (
+          <div key={i} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand bg-white p-5">
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-3 w-56" />
+            </div>
+            <Skeleton className="h-8 w-28" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** /account/wishlist while its code loads: header and the grid of saved pieces. */
+export function AccountWishlistSkeleton() {
+  return (
+    <SkeletonRegion label="Loading your wishlist…" className={accountPage}>
+      <AccountHeaderSkeleton action={false} />
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {times(3, (i) => (
+          <div key={i} className="space-y-3 rounded-sm border border-sand bg-white p-4">
+            <Skeleton className="aspect-square w-full" />
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Policy and help pages (FAQs, terms, shipping …): breadcrumb, title, intro and sections. */
+export function PolicyPageSkeleton() {
+  return (
+    <SkeletonRegion className="bg-cream">
+      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:py-16">
+        <Skeleton className="mb-6 h-5 w-40" />
+        <Skeleton className="h-9 w-72 max-w-full sm:h-10" />
+        <div className="mt-4 space-y-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
+        <div className="mt-10 space-y-8">
+          {times(4, (i) => (
+            <div key={i} className="space-y-3">
+              <Skeleton className="h-7 w-56 max-w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** The brand story block (home section and /about): photo, eyebrow, heading, text and figures. */
+export function BrandStorySkeleton({ cta = true }: { cta?: boolean }) {
+  return (
+    <SkeletonRegion className="bg-cream py-16 sm:py-20">
+      <div className={cn(container, "grid items-center gap-10 lg:grid-cols-2 lg:gap-16")}>
+        <Skeleton className="aspect-[4/3] w-full rounded-2xl" />
+        <div>
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-3 h-9 w-4/5 sm:h-10" />
+          <div className="mt-5 max-w-xl space-y-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+          <div className="mt-8 flex flex-wrap gap-x-10 gap-y-4">
+            {times(3, (i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-9 w-16" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+            ))}
+          </div>
+          {cta && <Skeleton className="mt-8 h-11 w-36" />}
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** /contact: heading, the dark details panel and the form card. */
+export function ContactSkeleton() {
+  return (
+    <SkeletonRegion className={cn(container, "space-y-12 py-12")}>
+      <div className="mx-auto flex max-w-2xl flex-col items-center gap-3">
+        <Skeleton className="h-6 w-28 rounded-full" />
+        <Skeleton className="h-9 w-80 max-w-full sm:h-10" />
+        <Skeleton className="h-4 w-96 max-w-full" />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+        <div className="space-y-6 rounded-3xl bg-ink-deep p-8 lg:col-span-5">
+          <Skeleton className={cn("h-7 w-48", dark)} />
+          <Skeleton className={cn("h-3 w-full", dark)} />
+          <div className="space-y-4 pt-2">
+            {times(4, (i) => (
+              <div key={i} className="flex items-start gap-3">
+                <Skeleton className={cn("h-4 w-4 shrink-0", dark)} />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className={cn("h-3 w-24", dark)} />
+                  <Skeleton className={cn("h-3 w-40", dark)} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-6 rounded-3xl border border-sand bg-white p-8 sm:p-10 lg:col-span-7">
+          <Skeleton className="h-6 w-48" />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FieldSkeleton />
+            <FieldSkeleton />
+          </div>
+          <FieldSkeleton />
+          <div className="space-y-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+          <Skeleton className="h-12 w-40" />
+        </div>
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** "You may also like" on a product page: eyebrow, heading and four product cards. */
+export function RelatedProductsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading products…" className={cn(container, "py-14")}>
+      <Skeleton className="h-3 w-28" />
+      <Skeleton className="mt-3 h-9 w-64 max-w-full" />
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+        {times(4, (i) => (
+          <ProductCardSkeleton key={i} />
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** "Recently viewed": heading and small cards (photo, name, price), one per remembered product. */
+export function RecentlyViewedSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <SkeletonRegion label="Loading recently viewed…" className={cn(container, "pb-14")}>
+      <Skeleton className="h-8 w-48" />
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+        {times(Math.max(1, Math.min(count, 6)), (i) => (
+          <div key={i} aria-hidden>
+            <Skeleton className="aspect-[4/5] w-full rounded-none" />
+            <Skeleton className="mt-2 h-4 w-3/4" />
+            <Skeleton className="mt-1 h-4 w-1/3" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Dark "Complete the look" band: three photos, heading, product rows, total and button. */
+export function CompleteTheLookSkeleton() {
+  return (
+    <SkeletonRegion label="Loading…" className="bg-ink-deep py-14">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-8">
+        <div className="grid grid-cols-3 gap-3">
+          {times(3, (i) => (
+            <Skeleton key={i} className={cn("aspect-[4/5] w-full rounded-none", dark)} />
+          ))}
+        </div>
+        <div className="space-y-5">
+          <div>
+            <Skeleton className={cn("h-3 w-28", dark)} />
+            <Skeleton className={cn("mt-3 h-9 w-64 max-w-full", dark)} />
+            <Skeleton className={cn("mt-3 h-4 w-52", dark)} />
+          </div>
+          <div className="divide-y divide-white/10 border-y border-white/10">
+            {times(3, (i) => (
+              <div key={i} className="flex items-center gap-3 py-3">
+                <Skeleton className={cn("h-4 w-4", dark)} />
+                <Skeleton className={cn("h-5 flex-1", dark)} />
+                <Skeleton className={cn("h-5 w-16", dark)} />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between">
+            <Skeleton className={cn("h-5 w-36", dark)} />
+            <Skeleton className={cn("h-7 w-24", dark)} />
+          </div>
+          <Skeleton className={cn("h-12 w-full", dark)} />
+        </div>
+      </div>
+    </SkeletonRegion>
   );
 }

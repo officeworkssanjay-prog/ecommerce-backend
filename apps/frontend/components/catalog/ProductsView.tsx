@@ -6,7 +6,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useStore } from "@/context/StoreContext";
-import type { Category, Product } from "@/lib/types";
+import type { Brand, Category, Product } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Field";
@@ -62,6 +62,8 @@ export function ProductsView() {
   const baseQuery = qs({ ...values, sale: values.sale || undefined, brand, sort });
   const list = useProductList(baseQuery);
   const categories = useApi(async () => (await api.get<Category[]>("/storefront/categories")).data, []);
+  // Only to name the brand chip when a brand link (e.g. the home page brands) opened this list.
+  const brands = useApi(async () => (await api.get<Brand[]>("/storefront/brands")).data, [], { enabled: !!brand });
   const empty = !list.loading && !list.error && list.items.length === 0;
   const bestsellers = useApi(async () => (await api.get<{ products: Product[] }>("/storefront/products?sort=popular&limit=3")).data.products, [], { enabled: empty });
 
@@ -72,7 +74,7 @@ export function ProductsView() {
   const subCategories = category?.subCategories?.filter((s) => s.status !== false) ?? [];
   const sizes = sizeOptions(list.items, values.size);
 
-  const update = (updates: FilterUpdates & { sort?: string }) => {
+  const update = (updates: FilterUpdates & { sort?: string; brand?: string }) => {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(updates)) {
       if (!value) next.delete(key);
@@ -89,7 +91,8 @@ export function ProductsView() {
   };
   const reset = () => router.push(values.category ? `/products?category=${encodeURIComponent(values.category)}` : "/products", { scroll: false });
 
-  const activeChips: { key: string; label: string; clear: FilterUpdates }[] = [];
+  const activeChips: { key: string; label: string; clear: FilterUpdates & { brand?: string } }[] = [];
+  if (brand) activeChips.push({ key: "brand", label: brands.data?.find((b) => b.slug === brand)?.name ?? brand.replace(/-/g, " "), clear: { brand: "" } });
   if (values.subCategory) activeChips.push({ key: "sub", label: subCategories.find((s) => s.slug === values.subCategory)?.name ?? values.subCategory, clear: { subCategory: "" } });
   if (values.size) activeChips.push({ key: "size", label: `Size ${values.size}`, clear: { size: "" } });
   if (values.minPrice || values.maxPrice) activeChips.push({ key: "price", label: `₹${values.minPrice || "0"} – ${values.maxPrice ? `₹${values.maxPrice}` : "any"}`, clear: { minPrice: "", maxPrice: "" } });
@@ -125,7 +128,12 @@ export function ProductsView() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <p role="status" aria-live="polite" className="text-sm text-ink/70">
-            {list.loading ? "Loading products…" : `Showing ${list.total} ${list.total === 1 ? "product" : "products"}`}
+            {list.loading ? (
+              <>
+                <span className="sr-only">Loading products…</span>
+                <Skeleton className="h-5 w-40" />
+              </>
+            ) : `Showing ${list.total} ${list.total === 1 ? "product" : "products"}`}
           </p>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" className="lg:hidden" icon={<SlidersHorizontal className="h-4 w-4" aria-hidden />} onClick={() => setDrawer(true)}>
@@ -175,9 +183,9 @@ export function ProductsView() {
             ) : list.error && list.items.length === 0 ? (
               <ErrorState message={list.error} onRetry={list.reload} />
             ) : empty ? (
-              <EmptyResults onReset={reset} bestsellers={bestsellers.data ?? []} wishlist={wishlist} />
+              <EmptyResults onReset={reset} bestsellers={bestsellers.data ?? []} bestsellersLoading={bestsellers.loading} wishlist={wishlist} />
             ) : (
-              <div>
+              <div className="content-reveal">
                 <ProductGrid products={list.items} wishlist={wishlist} />
                 {list.moreBusy && <ProductGridSkeleton count={3} className="mt-8" />}
                 {list.error && <p role="alert" className="mt-4 text-center text-sm text-danger">{list.error}</p>}

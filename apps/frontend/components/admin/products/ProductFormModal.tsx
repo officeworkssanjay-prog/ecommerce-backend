@@ -16,7 +16,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ImageUpload } from "@/components/ImageUpload";
 import { GalleryField } from "./GalleryField";
 import { VariantsField } from "./VariantsField";
-import { changedOnly, galleryOf, hiddenOptionIds, variantsOf } from "./productForm";
+import { PRODUCT_PHOTO_FRAME, PRODUCT_PHOTO_HINT, changedOnly, galleryOf, hiddenOptionIds, variantsOf } from "./productForm";
 import type { ProductOutput, ProductValues } from "./productForm";
 
 type Values = ProductValues;
@@ -224,7 +224,7 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
           </Select>
         </div>
 
-        <Controller control={control} name="thumbImage" render={({ field }) => <ImageUpload label="Thumbnail" onBusyChange={setThumbBusy} value={field.value} onChange={(u) => field.onChange(u ?? "")} error={msg("thumbImage")} />} />
+        <Controller control={control} name="thumbImage" render={({ field }) => <ImageUpload label="Thumbnail" crop={PRODUCT_PHOTO_FRAME} hint={PRODUCT_PHOTO_HINT} onBusyChange={setThumbBusy} value={field.value} onChange={(u) => field.onChange(u ?? "")} error={msg("thumbImage")} />} />
         <Controller control={control} name="gallery" render={({ field }) => <GalleryField value={field.value ?? []} onChange={field.onChange} onBusyChange={setGalleryBusy} error={errors.gallery} />} />
 
         <div className="grid gap-4 sm:grid-cols-3">

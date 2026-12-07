@@ -46,6 +46,7 @@ export default function AdminProductsPage() {
     {
       key: "name",
       header: "Product",
+      skeleton: { image: "h-12 w-12" },
       render: (p) => (
         <div className="flex items-center gap-3">
           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-parchment">

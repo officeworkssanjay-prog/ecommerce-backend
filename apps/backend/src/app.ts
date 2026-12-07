@@ -67,3 +67,6 @@ app.use("/api/upload", uploadRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+// Vercel runs the app as a function from this default export (locally, server.ts calls listen).
+export default app;

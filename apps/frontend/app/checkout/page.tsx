@@ -73,7 +73,7 @@ export default function CheckoutPage() {
   if (authLoading || !user) return <CheckoutSkeleton />;
   if (cart.items.length === 0) {
     return (
-      <div className="mx-auto max-w-4xl px-4">
+      <div className="content-reveal mx-auto max-w-4xl px-4">
         <EmptyCart />
       </div>
     );
@@ -150,7 +150,7 @@ export default function CheckoutPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="content-reveal mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <header className="space-y-2">
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
           <Lock className="h-3.5 w-3.5" aria-hidden /> Secure checkout
@@ -183,7 +183,7 @@ export default function CheckoutPage() {
           ))}
         </div>
         <div className="order-first lg:order-2 lg:col-span-4">
-          <CheckoutSummary pricing={pricing} loading={loading || (!!pricing && !current)} outdated={outdated} />
+          <CheckoutSummary pricing={pricing} loading={loading || (!!pricing && !current)} outdated={outdated} itemCount={cart.items.length} failed={!!error && !loading} />
         </div>
       </div>
     </div>

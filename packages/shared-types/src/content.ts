@@ -14,6 +14,15 @@ const link = z
   .refine((v) => v === "" || /^\/(?!\/)\S*$/.test(v) || /^https?:\/\/\S+$/i.test(v), "Enter a site path (e.g. /products) or a full URL")
   .default("");
 const flag = z.boolean().default(true);
+/** International WhatsApp number as digits ("919876543210"); spaces, "+", "-" and brackets are removed. Empty = no button. */
+const whatsappNumber = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(/[\s+()-]/g, ""))
+  .pipe(z.string().regex(/^(\d{8,15})?$/, "Use the full number with the country code, e.g. +91 98765 43210"))
+  .default("");
+/** A whole-number price, or empty for "no limit". */
+const priceBound = z.string().trim().regex(/^\d{0,7}$/, "Use whole numbers only").default("");
 const colour = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Choose a colour, e.g. #caa15e");
 
 export const HEADING_FONTS = ["Playfair Display", "Cormorant Garamond", "Lora", "Marcellus"] as const;
@@ -56,7 +65,7 @@ const ThemeSchema = z.object({ ...COLOURS, headingFont: z.enum(HEADING_FONTS), b
 });
 
 /** Home page sections in their standard order. */
-export const HOME_SECTIONS = ["hero", "trust", "categories", "banner", "curated", "occasions", "loved", "sale", "story", "bridal", "testimonials", "instagram"] as const;
+export const HOME_SECTIONS = ["hero", "trust", "categories", "banner", "curated", "arrivals", "occasions", "prices", "loved", "sale", "story", "brands", "bridal", "reviews", "testimonials", "journal", "instagram"] as const;
 const SEO_PAGES = ["products", "flashSale", "blogs", "about", "contact", "faqs", "shipping", "returns", "privacy", "terms", "care", "giftCards", "careers"] as const;
 export type SeoPage = (typeof SEO_PAGES)[number];
 const uniqueIds = (rows: { id: string }[]) => new Set(rows.map((r) => r.id)).size === rows.length;
@@ -64,6 +73,10 @@ const card = z.object({ image: requiredPicture, tag: optional(40), title: line("
 
 /** Replaced by the store name (Settings → Site name). */
 export const BRAND_TOKEN = "{brand}";
+
+/** In the WhatsApp product message: replaced by the product name and by the page link. */
+export const WHATSAPP_PRODUCT_TOKEN = "{product}";
+export const WHATSAPP_LINK_TOKEN = "{link}";
 
 /** A text containing this shows the free-shipping amount from the shipping rules; it is hidden when there is none. */
 export const FREE_SHIPPING_TOKEN = "{free}";
@@ -96,6 +109,24 @@ export const StoreContentSchema = z.object({
   newsletter: z.object({ placeholder: optional(60), button: line("Button text", 30) }),
   announcement: z.object({ text: optional(120) }),
   trust: z.object({ items: z.array(z.object({ title: line("Title", 40), text: optional(60) })).max(4, "At most 4 points") }),
+  /** Floating WhatsApp button. Hidden while `number` is empty. */
+  whatsapp: z.object({
+    show: flag,
+    number: whatsappNumber,
+    message: optional(300),
+    productMessage: optional(300),
+  }),
+  /** "Shop by price" cards. Each opens the product list between `min` and `max` (either may be empty). */
+  prices: z.object({
+    items: z
+      .array(
+        z
+          .object({ title: line("Title", 40), text: optional(60), min: priceBound, max: priceBound })
+          .refine((r) => r.min !== "" || r.max !== "", { message: "Set a lowest or highest price", path: ["max"] })
+          .refine((r) => r.min === "" || r.max === "" || Number(r.min) < Number(r.max), { message: "Must be more than the lowest price", path: ["max"] })
+      )
+      .max(4, "At most 4 cards"),
+  }),
   product: z.object({ items: z.array(z.object({ text: line("Text", 80) })).max(4, "At most 4 points") }),
   story: z.object({
     image: picture,
@@ -168,13 +199,18 @@ export const DEFAULT_STORE_CONTENT: StoreContent = {
       { id: "trust", show: true, eyebrow: "", heading: "" },
       { id: "categories", show: true, eyebrow: "SHOP BY CATEGORY", heading: "Shop by Category" },
       { id: "banner", show: true, eyebrow: "", heading: "" },
-      { id: "curated", show: true, eyebrow: "NEW ARRIVALS", heading: "Curated for you" },
+      { id: "curated", show: true, eyebrow: "CURATED COLLECTIONS", heading: "Curated for you" },
+      { id: "arrivals", show: true, eyebrow: "JUST IN", heading: "New arrivals" },
       { id: "occasions", show: true, eyebrow: "SHOP BY OCCASION", heading: "Find your look" },
+      { id: "prices", show: true, eyebrow: "SHOP BY BUDGET", heading: "Gifts for every budget" },
       { id: "loved", show: true, eyebrow: "BESTSELLERS", heading: "Most loved" },
       { id: "sale", show: true, eyebrow: "FESTIVE SALE", heading: "Festive Sale" },
       { id: "story", show: true, eyebrow: "", heading: "" },
+      { id: "brands", show: true, eyebrow: "OUR BRANDS", heading: "Shop by brand" },
       { id: "bridal", show: true, eyebrow: "", heading: "" },
+      { id: "reviews", show: true, eyebrow: "REVIEWS", heading: "Loved by our customers" },
       { id: "testimonials", show: true, eyebrow: "TESTIMONIALS", heading: "What they say" },
+      { id: "journal", show: true, eyebrow: "THE JOURNAL", heading: "Stories & styling tips" },
       { id: "instagram", show: true, eyebrow: "", heading: "" },
     ],
   },
@@ -227,6 +263,21 @@ export const DEFAULT_STORE_CONTENT: StoreContent = {
   },
   newsletter: { placeholder: "Enter your email address", button: "Subscribe" },
   announcement: { text: "Free Shipping above {free}" },
+  whatsapp: {
+    show: true,
+    number: "",
+    message: "Hi! I have a question about your jewellery.",
+    productMessage: "Hi! I'm interested in {product}: {link}",
+  },
+  prices: {
+    items: [
+      // Neighbouring ranges share their edge (the filter includes both ends), so no price falls between cards.
+      { title: "Under ₹1,000", text: "Everyday sparkle", min: "", max: "1000" },
+      { title: "₹1,000 – ₹2,000", text: "Thoughtful gifts", min: "1000", max: "2000" },
+      { title: "₹2,000 – ₹3,000", text: "Festive favourites", min: "2000", max: "3000" },
+      { title: "₹3,000 & above", text: "Statement pieces", min: "3000", max: "" },
+    ],
+  },
   trust: {
     items: [
       { title: "Free Shipping", text: "above {free}" },
@@ -309,11 +360,18 @@ export function mergeStoreContent(saved: unknown): StoreContent {
     const parsed = StoreContentSchema.shape[key].safeParse(stored && typeof stored === "object" ? { ...standard, ...stored } : stored);
     result[key] = parsed.success ? parsed.data : standard;
   }
-  // Fixed lists: rows added later appear at the end.
+  // Fixed lists: rows added later go right after the row they follow in the standard order
+  // (or first when nothing before them is saved), so a saved order keeps its shape.
   for (const key of ["home", "seo"] as const) {
     const section = result[key] as { items: { id: string }[] };
-    const known = new Set(section.items.map((r) => r.id));
-    result[key] = { ...section, items: [...section.items, ...DEFAULT_STORE_CONTENT[key].items.filter((r) => !known.has(r.id))] };
+    const items = [...section.items];
+    const standard = DEFAULT_STORE_CONTENT[key].items as { id: string }[];
+    standard.forEach((row, index) => {
+      if (items.some((r) => r.id === row.id)) return;
+      const before = standard.slice(0, index).reverse().find((r) => items.some((i) => i.id === r.id));
+      items.splice(before ? items.findIndex((i) => i.id === before.id) + 1 : 0, 0, row);
+    });
+    result[key] = { ...section, items };
   }
   return result as StoreContent;
 }

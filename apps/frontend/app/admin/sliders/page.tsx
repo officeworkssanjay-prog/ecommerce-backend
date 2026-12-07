@@ -22,6 +22,7 @@ export default function SlidersPage() {
     {
       key: "banner",
       header: "Banner",
+      skeleton: { image: "h-12 w-24 rounded", text: false },
       render: (s: Slider) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={s.banner} alt="" className="h-12 w-24 rounded object-cover" />

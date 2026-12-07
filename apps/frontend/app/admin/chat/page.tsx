@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
+import { AdminChatSkeleton } from "@/components/admin/AdminSkeletons";
 import { ChatInbox } from "@/components/admin/chat/ChatInbox";
 
 export default function AdminChatPage() {
   return (
-    <Suspense fallback={<AdminPageSkeleton />}>
+    <Suspense fallback={<AdminChatSkeleton />}>
       <ChatInbox />
     </Suspense>
   );

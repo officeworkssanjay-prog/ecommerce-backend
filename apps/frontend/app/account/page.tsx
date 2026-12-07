@@ -61,7 +61,7 @@ export default function AccountOverviewPage() {
       ) : profile.error || !profile.data ? (
         <ErrorState message={profile.message} onRetry={profile.reload} />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="content-reveal grid gap-6 lg:grid-cols-2">
           <ProfileForm profile={profile.data} />
           <PasswordForm />
         </div>

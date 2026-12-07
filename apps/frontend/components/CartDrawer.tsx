@@ -25,6 +25,8 @@ export function CartDrawer() {
     shippingRuleId: prefs.shippingRuleId,
     enabled: isCartOpen,
   });
+  // Prices are on their way (also during the short wait before the request): keep placeholders up.
+  const pricesPending = loading || (!pricing && !error);
   const rules = useApi(async () => (await api.get<ShippingRule[]>("/storefront/shipping-rules")).data, [], { enabled: isCartOpen });
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function CartDrawer() {
 
           {items.length > 0 && (
             <div className="px-5 pt-4 sm:px-6">
-              <FreeShippingBar pricing={pricing} rules={rules.data ?? []} compact />
+              <FreeShippingBar pricing={pricing} rules={rules.data ?? []} rulesLoading={rules.loading} pricingLoading={pricesPending} compact />
             </div>
           )}
 
@@ -70,6 +72,7 @@ export function CartDrawer() {
                     item={item}
                     compact
                     priced={pricedFor(index, item, pricing?.items)}
+                    pending={pricesPending}
                     onQty={(q) => updateQuantity(item.id, q)}
                     onRemove={() => removeItem(item.id)}
                     onNavigate={closeCart}
@@ -96,7 +99,7 @@ export function CartDrawer() {
               )}
               <div className="flex items-baseline justify-between" aria-live="polite">
                 <span className="text-sm text-ink/70">Subtotal</span>
-                <span className="font-serif text-2xl text-ink">{pricing ? formatPrice(pricing.subTotal) : loading ? <PriceSkeleton className="h-7 w-24" /> : "—"}</span>
+                <span className="font-serif text-2xl text-ink">{pricing ? formatPrice(pricing.subTotal) : pricesPending ? <PriceSkeleton className="h-7 w-24" /> : "—"}</span>
               </div>
               <p className="text-xs text-ink/60">Shipping, taxes and offers calculated at checkout.</p>
               <div className="grid grid-cols-2 gap-3">

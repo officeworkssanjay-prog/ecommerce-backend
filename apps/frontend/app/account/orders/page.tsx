@@ -66,7 +66,7 @@ export default function UserOrdersPage() {
           }
         />
       ) : (
-        <ul className="space-y-4">
+        <ul className="content-reveal space-y-4">
           {orders.data.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-sand bg-white p-5">
               <div className="space-y-1">

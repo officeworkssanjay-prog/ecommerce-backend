@@ -40,7 +40,7 @@ export function BlogsView() {
   if (!data) return <ErrorState message={message} onRetry={reload} />;
 
   return (
-    <div className="space-y-10">
+    <div className="content-reveal space-y-10">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter articles by category">
         <button type="button" aria-pressed={!category} onClick={() => go("")} className={pill(!category)}>
           All Articles

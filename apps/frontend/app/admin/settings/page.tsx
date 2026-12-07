@@ -18,7 +18,7 @@ export default function SettingsPage() {
   if (error || !data) return <ErrorState message={message} onRetry={reload} />;
 
   return (
-    <div>
+    <div className="content-reveal">
       <PageHeader title="Settings" description="Store details, outgoing email, realtime and payment methods." />
       <div className="grid max-w-4xl gap-6">
         <GeneralSection value={data.general} onSaved={reload} />

@@ -3,13 +3,27 @@ import { formatPrice } from "@/lib/format";
 import { Skeleton } from "@/components/ui/States";
 
 /** Subtotal / discount / shipping / total, all from the server's pricing. */
-export function PriceRows({ pricing, loading }: { pricing: PricingResult | null; loading: boolean }) {
+export function PriceRows({ pricing, loading, failed }: { pricing: PricingResult | null; loading: boolean; /** Pricing failed: show no placeholder (the page explains the problem). */ failed?: boolean }) {
+  if (!pricing && failed) {
+    return <p className="text-sm text-ink/60">Prices will show once the cart can be priced.</p>;
+  }
   if (!pricing) {
     return (
-      <div className="space-y-2" aria-busy={loading}>
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-7 w-full" />
+      <div aria-busy={loading}>
+        <span className="sr-only">Calculating prices…</span>
+        <div aria-hidden className="space-y-2.5">
+          {["w-20", "w-28"].map((w) => (
+            <div key={w} className="flex justify-between">
+              <Skeleton className={`h-5 ${w}`} />
+              <Skeleton className="h-5 w-16" />
+            </div>
+          ))}
+        </div>
+        <div aria-hidden className="mt-3 flex items-baseline justify-between border-t border-sand pt-3">
+          <Skeleton className="h-6 w-14" />
+          <Skeleton className="h-8 w-28" />
+        </div>
+        <Skeleton className="mt-1 h-4 w-32" />
       </div>
     );
   }

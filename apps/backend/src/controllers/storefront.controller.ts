@@ -50,13 +50,20 @@ async function findProductsByPrice(where: Prisma.ProductWhereInput, dir: 1 | -1,
   return { total: rows.length, products: ids.flatMap((id) => byId.get(id) ?? []) };
 }
 
+/** "Priya Sharma" -> "Priya S." */
+function shortName(name: string) {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  const last = rest.at(-1);
+  return last ? `${first} ${last.charAt(0).toUpperCase()}.` : first;
+}
+
 export class StorefrontController {
   /**
    * Homepage curated data payload
    */
   static async getHomeData(req: Request, res: Response) {
     try {
-      const [sliders, categories, flashSale, brands, newArrivals, featuredProducts, bestSellers, sale] =
+      const [sliders, categories, flashSale, brands, newArrivals, featuredProducts, bestSellers, sale, reviews, blogs] =
         await Promise.all([
           prisma.slider.findMany({
             where: { status: true },
@@ -111,6 +118,26 @@ export class StorefrontController {
             orderBy: { createdAt: "desc" },
           }),
           activeSalePrices(prisma, new Date()),
+          // Approved 4 and 5 star reviews with some text, for "Loved by our customers".
+          prisma.productReview.findMany({
+            where: { status: true, rating: { gte: 4 }, review: { not: "" }, product: { status: true } },
+            orderBy: { createdAt: "desc" },
+            take: 6,
+            select: {
+              id: true,
+              rating: true,
+              review: true,
+              createdAt: true,
+              user: { select: { name: true, avatar: true } },
+              product: { select: { name: true, slug: true, thumbImage: true } },
+            },
+          }),
+          prisma.blog.findMany({
+            where: { status: true },
+            orderBy: { createdAt: "desc" },
+            take: 3,
+            select: { id: true, title: true, slug: true, image: true, description: true, createdAt: true, category: { select: { name: true } } },
+          }),
         ]);
       const priced = <T extends Parameters<typeof withSalePrice>[0]>(list: T[]) => list.map((p) => withSalePrice(p, sale));
 
@@ -124,6 +151,10 @@ export class StorefrontController {
           newArrivals: priced(newArrivals),
           featuredProducts: priced(featuredProducts),
           bestSellers: priced(bestSellers),
+          // Shoppers see a first name and initial only ("Priya S."), never the full name.
+          reviews: reviews.map(({ user, ...r }) => ({ ...r, author: shortName(user.name), avatar: user.avatar })),
+          // Cards show a short excerpt, so the full article is not sent.
+          blogs: blogs.map((b) => ({ ...b, description: b.description.slice(0, 300) })),
         },
       });
     } catch (error: any) {

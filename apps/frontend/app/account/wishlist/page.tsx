@@ -99,7 +99,7 @@ export default function UserWishlistPage() {
           }
         />
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="content-reveal grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {wishlist.data.map((entry) => (
             <WishlistCard key={entry.id} product={entry.product} removing={removing === entry.productId} onRemove={() => remove(entry)} onAdd={() => addOne(entry.product)} />
           ))}

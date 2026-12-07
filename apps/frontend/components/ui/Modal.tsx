@@ -11,10 +11,10 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 }
 
-const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" };
+const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl" };
 
 /** Accessible dialog: Escape and backdrop click close it, focus moves inside and returns afterwards. */
 export function Modal({ open, onClose, title, children, footer, size = "md" }: ModalProps) {

@@ -14,7 +14,7 @@ export default function AdminFooterPage() {
   return (
     <MenuManager location="FOOTER" title="Footer" description="Link columns, texts, social links and payment methods at the bottom of the store.">
       <div className="mt-8 max-w-4xl">
-        {loading && !data ? <AdminFormSkeleton fields={9} /> : error ? <ErrorState message={message} onRetry={reload} /> : <FooterSettingForm value={data} onSaved={reload} />}
+        {loading && !data ? <AdminFormSkeleton fields={9} /> : error ? <ErrorState message={message} onRetry={reload} /> : <div className="content-reveal"><FooterSettingForm value={data} onSaved={reload} /></div>}
       </div>
     </MenuManager>
   );
