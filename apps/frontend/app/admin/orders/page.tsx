@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
@@ -13,6 +14,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader } from "@/components/admin/AdminKit";
+import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { SearchBox } from "@/components/admin/SearchBox";
 import type { Column } from "@/components/admin/AdminKit";
 import { OrderDetailModal } from "@/components/admin/orders/OrderDetailModal";
@@ -20,11 +22,20 @@ import { ORDER_STATUSES } from "@/components/admin/orders/transitions";
 
 const MAX_PRINT = 50;
 
-export default function AdminOrdersPage() {
-  const [status, setStatus] = useState("");
+/** `?status=SHIPPED` (e.g. from the dashboard) opens the list already filtered. */
+function OrdersView() {
+  const router = useRouter();
+  const params = useSearchParams();
+  // The URL is the only source of the filter, so the sidebar link and back/forward always match what is shown.
+  const fromUrl = params.get("status") ?? "";
+  const status = (ORDER_STATUSES as readonly string[]).includes(fromUrl) ? fromUrl : "";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  // The page belongs to the status it was picked under; any status change (select or URL) starts again at page 1.
+  const [paging, setPaging] = useState({ status, page: 1 });
+  if (paging.status !== status) setPaging({ status, page: 1 });
+  const page = paging.status === status ? paging.page : 1;
+  const setPage = (p: number) => setPaging({ status, page: p });
   const list = useApi(() => api.get<Order[]>(`/admin/orders${qs({ status, q, page })}`), [status, q, page]);
   const { loading, message, reload } = list;
   const data = list.data?.data;
@@ -110,10 +121,7 @@ export default function AdminOrdersPage() {
     <div>
       <PageHeader title="Orders" description="Review orders and move them through fulfilment." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Select aria-label="Filter by order status" value={status} onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
+        <Select aria-label="Filter by order status" value={status} onChange={(e) => router.replace(`/admin/orders${qs({ status: e.target.value })}`, { scroll: false })}
           className="w-64"
         >
           <option value="">All statuses</option>
@@ -157,5 +165,13 @@ export default function AdminOrdersPage() {
       </div>
       <OrderDetailModal order={selected} onClose={() => setSelectedId(null)} onChanged={reload} />
     </div>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={<AdminPageSkeleton />}>
+      <OrdersView />
+    </Suspense>
   );
 }

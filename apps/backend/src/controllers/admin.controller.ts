@@ -1,10 +1,11 @@
 import { Response } from "express";
 import bcrypt from "bcrypt";
-import { prisma, Prisma, OrderStatus, PaymentStatus, Role } from "@ecommerce/database";
+import { prisma, Prisma, OrderStatus, Role } from "@ecommerce/database";
 import type { ProductVariantInput } from "@ecommerce/shared-types";
 import { mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { changeOrderStatus } from "../services/order-status";
+import { dashboardSales, dashboardSummary, dashboardTop, LOW_STOCK_AT } from "../services/dashboard.service";
 import { syncProductStock } from "../services/pricing.service";
 import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
@@ -353,17 +354,15 @@ const products = crud({
 // ---------------------------------------------------------------------------
 export class AdminController {
   static getDashboard = asyncHandler(async (_req, res) => {
-    const [totalUsers, totalProducts, totalOrders, pendingOrders, revenue] = await Promise.all([
-      prisma.user.count({ where: { role: Role.USER } }),
-      prisma.product.count({ where: { status: true } }),
-      prisma.order.count(),
-      prisma.order.count({ where: { orderStatus: OrderStatus.PENDING } }),
-      prisma.order.aggregate({ _sum: { amount: true }, where: { paymentStatus: PaymentStatus.PAID } }),
-    ]);
-    return res.json({
-      success: true,
-      data: { totalUsers, totalProducts, totalOrders, pendingOrders, totalRevenue: revenue._sum.amount || 0 },
-    });
+    return res.json({ success: true, data: await dashboardSummary() });
+  });
+
+  static getDashboardSales = asyncHandler(async (req, res) => {
+    return res.json({ success: true, data: await dashboardSales(Number(req.query.days)) });
+  });
+
+  static getDashboardTop = asyncHandler(async (req, res) => {
+    return res.json({ success: true, data: await dashboardTop(Number(req.query.days)) });
   });
 
   // ----- Orders -----
@@ -509,8 +508,11 @@ export class AdminController {
   static deleteBrand = brands.remove;
 
   static getProducts = asyncHandler(async (req, res) => {
-    const { q, page } = req.query as { q?: string; page?: number };
+    const { q, page, stock } = req.query as { q?: string; page?: number; stock?: "out" | "low" };
     const where: Prisma.ProductWhereInput = q ? { OR: [{ name: contains(q) }, { sku: contains(q) }, { category: { name: contains(q) } }] } : {};
+    // Same rules as the dashboard's sold-out / low-stock counts, so its links open the matching list.
+    if (stock === "out") Object.assign(where, { status: true, qty: { lte: 0 } });
+    if (stock === "low") Object.assign(where, { status: true, qty: { gt: 0, lte: LOW_STOCK_AT } });
     return listRows(
       res,
       page,

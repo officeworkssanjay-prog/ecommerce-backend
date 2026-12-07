@@ -2,7 +2,8 @@ import { RequestHandler, Router } from "express";
 import { ZodTypeAny } from "zod";
 import {
   AddFlashSaleProductSchema,
-  AdminListQuerySchema,
+  AdminProductsQuerySchema,
+  DashboardRangeQuerySchema,
   UpdateFlashSaleProductSchema,
   AdminOrdersQuerySchema,
   AdminUsersQuerySchema,
@@ -77,6 +78,8 @@ function resource(
 
 // 1. Dashboard & Analytics
 router.get("/dashboard", C.getDashboard);
+router.get("/dashboard/sales", validate({ query: DashboardRangeQuerySchema }), C.getDashboardSales);
+router.get("/dashboard/top", validate({ query: DashboardRangeQuerySchema }), C.getDashboardTop);
 
 // 2. User & Customer Management
 router.get("/users", validate({ query: AdminUsersQuerySchema }), C.getUsers);
@@ -97,7 +100,7 @@ resource("/brands", { list: C.getBrands, create: C.createBrand, update: C.update
 
 // 6. Products
 // Registered first, so the list accepts search and paging.
-router.get("/products", validate({ query: AdminListQuerySchema }), C.getProducts);
+router.get("/products", validate({ query: AdminProductsQuerySchema }), C.getProducts);
 resource("/products", { list: C.getProducts, create: C.createProduct, update: C.updateProduct, remove: C.deleteProduct }, CreateProductAdminSchema, UpdateProductAdminSchema);
 
 // 7. Product reviews moderation

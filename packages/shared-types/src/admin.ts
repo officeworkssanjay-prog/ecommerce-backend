@@ -25,6 +25,19 @@ const link = z
 export const atLeastOne = <T extends z.ZodRawShape>(shape: z.ZodObject<T>) =>
   shape.partial().refine((o) => Object.values(o).some((v) => v !== undefined), { message: "Provide at least one field to update" });
 
+// ---------- dashboard ----------
+/** How many days a dashboard chart or ranking covers. */
+export const DASHBOARD_RANGES = [7, 30, 90] as const;
+export const DashboardRangeQuerySchema = z.object({
+  days: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .refine((n) => (DASHBOARD_RANGES as readonly number[]).includes(n), "Choose 7, 30 or 90 days")
+      .default(30)
+  ),
+});
+
 // ---------- orders & users ----------
 /** Optional paging and search for admin lists. Without `page` the newest rows are returned unpaged. */
 const listQuery = {
@@ -32,6 +45,12 @@ const listQuery = {
   page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100_000).optional()),
 };
 export const AdminListQuerySchema = z.object(listQuery);
+
+/** Admin product list; `stock` narrows it to the products the dashboard flags as sold out or running low. */
+export const AdminProductsQuerySchema = z.object({
+  ...listQuery,
+  stock: z.preprocess(emptyToUndefined, z.enum(["out", "low"]).optional()),
+});
 
 export const AdminOrdersQuerySchema = z.object({
   ...listQuery,
