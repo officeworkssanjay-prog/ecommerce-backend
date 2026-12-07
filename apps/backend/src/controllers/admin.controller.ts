@@ -1,5 +1,5 @@
 import { Response } from "express";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { prisma, Prisma, OrderStatus, PaymentStatus, Role } from "@ecommerce/database";
 import type { ProductVariantInput } from "@ecommerce/shared-types";
 import { mergeStoreContent } from "@ecommerce/shared-types";
