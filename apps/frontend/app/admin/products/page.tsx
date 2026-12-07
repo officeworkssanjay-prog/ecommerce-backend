@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { effectivePrice, formatMoney } from "@/lib/format";
 import type { Brand, Category, ChildCategory, Product, SubCategory } from "@/lib/types";
@@ -17,6 +17,7 @@ import type { Column } from "@/components/admin/AdminKit";
 import { SearchBox } from "@/components/admin/SearchBox";
 import { RowActions, StatusToggle } from "@/components/admin/RowActions";
 import { useCrudActions } from "@/components/admin/crud";
+import { BulkUpdateModal } from "@/components/admin/products/BulkUpdateModal";
 import { ProductFormModal } from "@/components/admin/products/ProductFormModal";
 
 const STOCK_FILTERS = [
@@ -25,14 +26,15 @@ const STOCK_FILTERS = [
   { value: "low", label: "Low stock" },
 ];
 
-/** `?stock=out|low` (e.g. from the dashboard) opens the list already filtered. */
+/** `?stock=out|low` (e.g. from the dashboard) opens the list already filtered; `?q=` (e.g. from the activity log) already searched. */
 function ProductsView() {
   const router = useRouter();
   const params = useSearchParams();
   // The URL is the only source of the filter, so links from the dashboard and back/forward always match what is shown.
   const fromUrl = params.get("stock") ?? "";
   const stock = STOCK_FILTERS.some((f) => f.value === fromUrl) ? fromUrl : "";
-  const [q, setQ] = useState("");
+  const [initialQ] = useState(() => (params.get("q") ?? "").trim().slice(0, 100));
+  const [q, setQ] = useState(initialQ);
   // The page belongs to the filter it was picked under; any filter change (select or URL) starts again at page 1.
   const [paging, setPaging] = useState({ stock, page: 1 });
   if (paging.stock !== stock) setPaging({ stock, page: 1 });
@@ -57,6 +59,8 @@ function ProductsView() {
   };
 
   const closeForm = useCallback(() => setFormOpen(false), []);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const closeBulk = useCallback(() => setBulkOpen(false), []);
 
   const refError = [categories, subCategories, childCategories, brands].find((r) => r.message && !r.data);
   const refLoading = [categories, subCategories, childCategories, brands].some((r) => r.loading && !r.data);
@@ -109,9 +113,14 @@ function ProductsView() {
         title="Products"
         description="Manage your catalogue, prices and stock."
         actions={
-          <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => openForm(null)} disabled={refLoading || Boolean(refError)}>
-            Add product
-          </Button>
+          <>
+            <Button variant="outline" icon={<FileSpreadsheet className="h-4 w-4" aria-hidden />} onClick={() => setBulkOpen(true)}>
+              Bulk update
+            </Button>
+            <Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => openForm(null)} disabled={refLoading || Boolean(refError)}>
+              Add product
+            </Button>
+          </>
         }
       />
       {refError && (
@@ -129,6 +138,7 @@ function ProductsView() {
         </Select>
         <SearchBox
           label="Product name, SKU or category"
+          defaultValue={initialQ}
           onSearch={(text) => {
             setQ(text);
             setPage(1);
@@ -149,6 +159,7 @@ function ProductsView() {
         onClose={closeForm}
         onSaved={products.reload}
       />
+      {bulkOpen && <BulkUpdateModal onClose={closeBulk} onApplied={products.reload} />}
     </div>
   );
 }

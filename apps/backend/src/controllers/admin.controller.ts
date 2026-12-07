@@ -1,20 +1,21 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { prisma, Prisma, OrderStatus, Role } from "@ecommerce/database";
-import type { ProductVariantInput } from "@ecommerce/shared-types";
+import type { AuditChanges, AuditEntityType, ProductVariantInput } from "@ecommerce/shared-types";
 import { mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
-import { changeOrderStatus } from "../services/order-status";
+import { audit, diffFields, SECRET_MASK } from "../services/audit.service";
+import { applyOrderStatus, orderStatusAuditEntry } from "../services/order-status";
 import { dashboardSales, dashboardSummary, dashboardTop, LOW_STOCK_AT } from "../services/dashboard.service";
 import { syncProductStock } from "../services/pricing.service";
 import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
 const MAX_ROWS = 500;
-const PAGE_SIZE = 25;
+export const PAGE_SIZE = 25;
 
 /** One page of an admin list when `page` is asked for, otherwise the newest rows. */
-async function listRows(res: Response, page: number | undefined, count: () => Promise<number>, find: (range: { skip: number; take: number }) => Promise<unknown[]>) {
+export async function listRows(res: Response, page: number | undefined, count: () => Promise<number>, find: (range: { skip: number; take: number }) => Promise<unknown[]>) {
   if (!page) return res.json({ success: true, data: await find({ skip: 0, take: MAX_ROWS }) });
   const total = await count();
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -48,6 +49,12 @@ interface CrudOptions {
   prepare?: (data: any, existing?: any) => any | Promise<any>;
   /** Writes the row and its child rows (default: a plain create / update). `id` is set on update. */
   save?: (data: any, id?: string) => Promise<unknown>;
+  /** Every write lands in the activity log; `name` picks the row's display name. */
+  audit: { entityType: AuditEntityType; name: (row: any) => string };
+  /** Loads the row before an update (default: a plain findUnique). */
+  findExisting?: (id: string) => Promise<any>;
+  /** What an update changed (default: the sent fields that differ from the stored row). */
+  changes?: (existing: any, body: any) => AuditChanges | null;
 }
 
 function crud(opts: CrudOptions) {
@@ -73,22 +80,35 @@ function crud(opts: CrudOptions) {
         data.slug = await uniqueSlug(data[opts.slugFrom], async (s) => Boolean(await opts.model().findUnique({ where: { slug: s }, select: { id: true } })));
       }
       if (opts.prepare) data = await opts.prepare(data);
-      const created = await (opts.save ? opts.save(data) : opts.model().create({ data }));
+      const created: any = await (opts.save ? opts.save(data) : opts.model().create({ data }));
+      await audit(req, { action: `${opts.audit.entityType}.create`, entityType: opts.audit.entityType, entityId: created.id, summary: `${opts.label} "${opts.audit.name(created)}" created` });
       return reply(res, `${opts.label} created`, created, 201);
     }),
 
     update: asyncHandler(async (req, res) => {
       const { id } = req.params;
-      const existing = await opts.model().findUnique({ where: { id } });
+      const existing = await (opts.findExisting ? opts.findExisting(id) : opts.model().findUnique({ where: { id } }));
       if (!existing) throw AppError.notFound(`${opts.label} not found`);
       let data = { ...req.body }; // slugs stay stable on rename so existing links keep working
       await checkParents(data);
       if (opts.prepare) data = await opts.prepare(data, existing);
-      const updated = await (opts.save ? opts.save(data, id) : opts.model().update({ where: { id }, data }));
+      const updated: any = await (opts.save ? opts.save(data, id) : opts.model().update({ where: { id }, data }));
+      const changes = opts.changes ? opts.changes(existing, req.body) : diffFields(existing, req.body);
+      if (changes) {
+        await audit(req, {
+          action: `${opts.audit.entityType}.update`,
+          entityType: opts.audit.entityType,
+          entityId: id,
+          summary: `${opts.label} "${opts.audit.name(updated ?? existing)}" updated`,
+          changes,
+        });
+      }
       return reply(res, `${opts.label} updated`, updated);
     }),
 
     remove: asyncHandler(async (req, res) => {
+      const existing = await opts.model().findUnique({ where: { id: req.params.id } });
+      if (!existing) throw AppError.notFound(`${opts.label} not found`);
       try {
         await opts.model().delete({ where: { id: req.params.id } });
       } catch (err) {
@@ -97,9 +117,26 @@ function crud(opts: CrudOptions) {
         }
         throw err;
       }
+      await audit(req, { action: `${opts.audit.entityType}.delete`, entityType: opts.audit.entityType, entityId: req.params.id, summary: `${opts.label} "${opts.audit.name(existing)}" deleted` });
       return reply(res, `${opts.label} deleted`);
     }),
   };
+}
+
+/** Settings with a secret: the secret itself is never diffed, only noted (masked) when a new one was saved. */
+async function auditSecretSetting(
+  req: Request,
+  key: "email" | "pusher",
+  summary: string,
+  existing: Record<string, unknown> | null,
+  sent: Record<string, unknown>,
+  secretField: string,
+  secretSaved: boolean
+) {
+  const changes: AuditChanges = { ...(diffFields(existing, sent) ?? {}) };
+  delete changes[secretField];
+  if (secretSaved) changes[secretField] = { from: SECRET_MASK, to: SECRET_MASK };
+  if (Object.keys(changes).length) await audit(req, { action: `settings.${key}`, entityType: "settings", entityId: key, summary, changes });
 }
 
 const fieldError = (field: string, message: string) => AppError.badRequest(message, { [field]: [message] });
@@ -108,11 +145,17 @@ function assertSalePrice(salePrice: number | null | undefined, price: Prisma.Dec
   if (salePrice != null && salePrice >= Number(price)) throw fieldError("salePrice", `Sale price must be lower than the regular price (${Number(price)})`);
 }
 
-const sliders = crud({ label: "Slider", model: () => prisma.slider, list: { orderBy: { serial: "asc" } } });
+const sliders = crud({
+  label: "Slider",
+  model: () => prisma.slider,
+  list: { orderBy: { serial: "asc" } },
+  audit: { entityType: "slider", name: (r) => r.title ?? String(r.serial) },
+});
 
 const categories = crud({
   label: "Category",
   model: () => prisma.category,
+  audit: { entityType: "category", name: (r) => r.name },
   slugFrom: "name",
   list: { include: { _count: { select: { subCategories: true, products: true } } }, orderBy: { name: "asc" } },
 });
@@ -120,6 +163,7 @@ const categories = crud({
 const subCategories = crud({
   label: "SubCategory",
   model: () => prisma.subCategory,
+  audit: { entityType: "subcategory", name: (r) => r.name },
   slugFrom: "name",
   parents: [{ field: "categoryId", model: () => prisma.category, label: "Category" }],
   list: {
@@ -131,6 +175,7 @@ const subCategories = crud({
 const childCategories = crud({
   label: "ChildCategory",
   model: () => prisma.childCategory,
+  audit: { entityType: "childcategory", name: (r) => r.name },
   slugFrom: "name",
   parents: [{ field: "subCategoryId", model: () => prisma.subCategory, label: "Sub-category" }],
   list: {
@@ -142,6 +187,7 @@ const childCategories = crud({
 const brands = crud({
   label: "Brand",
   model: () => prisma.brand,
+  audit: { entityType: "brand", name: (r) => r.name },
   slugFrom: "name",
   list: { include: { _count: { select: { products: true } } }, orderBy: { name: "asc" } },
 });
@@ -149,6 +195,7 @@ const brands = crud({
 const coupons = crud({
   label: "Coupon",
   model: () => prisma.coupon,
+  audit: { entityType: "coupon", name: (r) => r.code },
   list: { orderBy: { createdAt: "desc" } },
   prepare: (data, existing) => {
     const merged = { ...existing, ...data };
@@ -165,6 +212,7 @@ const coupons = crud({
 const menuItems = crud({
   label: "Menu item",
   model: () => prisma.menuItem,
+  audit: { entityType: "menu_item", name: (r) => r.label },
   list: { orderBy: [{ location: "asc" }, { serial: "asc" }, { createdAt: "asc" }] },
   prepare: async (data, existing) => {
     const m = { ...existing, ...data };
@@ -183,12 +231,23 @@ const menuItems = crud({
   },
 });
 
-const pincodes = crud({ label: "Pincode", model: () => prisma.serviceablePincode, list: { orderBy: { pincode: "asc" } } });
-const shippingRules = crud({ label: "Shipping rule", model: () => prisma.shippingRule, list: { orderBy: { createdAt: "desc" } } });
+const pincodes = crud({
+  label: "Pincode",
+  model: () => prisma.serviceablePincode,
+  list: { orderBy: { pincode: "asc" } },
+  audit: { entityType: "pincode", name: (r) => r.pincode },
+});
+const shippingRules = crud({
+  label: "Shipping rule",
+  model: () => prisma.shippingRule,
+  list: { orderBy: { createdAt: "desc" } },
+  audit: { entityType: "shipping_rule", name: (r) => r.name },
+});
 
 const blogCategories = crud({
   label: "Blog category",
   model: () => prisma.blogCategory,
+  audit: { entityType: "blog_category", name: (r) => r.name },
   slugFrom: "name",
   list: { include: { _count: { select: { blogs: true } } }, orderBy: { name: "asc" } },
 });
@@ -196,6 +255,7 @@ const blogCategories = crud({
 const blogs = crud({
   label: "Blog post",
   model: () => prisma.blog,
+  audit: { entityType: "blog", name: (r) => r.title },
   slugFrom: "title",
   parents: [{ field: "categoryId", model: () => prisma.blogCategory, label: "Blog category" }],
   list: { include: { category: { select: { name: true } }, _count: { select: { comments: true } } }, orderBy: { createdAt: "desc" } },
@@ -340,6 +400,30 @@ function saveProduct({ gallery, variants, ...data }: any, id?: string) {
 
 const productListInclude = { category: { select: { name: true } }, ...productRows };
 
+type ProductWithRows = Prisma.ProductGetPayload<{ include: typeof productRows }>;
+
+/** "Size (3), Colour (2)"; empty when the product has no options. */
+const optionsText = (groups: { name: string; items: unknown[] }[]) => groups.map((g) => `${g.name} (${g.items.length})`).join(", ");
+const photosText = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+
+function productChanges(existing: ProductWithRows, body: any): AuditChanges | null {
+  const { gallery, variants, ...rest } = body as { gallery?: string[]; variants?: ProductVariantInput[] } & Record<string, unknown>;
+  const changes: AuditChanges = diffFields(existing, rest) ?? {};
+  if (gallery) {
+    const before = existing.imageGallery.map((g) => g.image);
+    const after = [...new Set(gallery)];
+    if (before.length !== after.length || before.some((img, i) => img !== after[i])) {
+      changes.gallery = { from: photosText(before.length), to: photosText(after.length) };
+    }
+  }
+  if (variants) {
+    const from = optionsText(existing.variants);
+    const to = optionsText(variants);
+    if (from !== to) changes.options = { from: from || "None", to: to || "None" };
+  }
+  return Object.keys(changes).length ? changes : null;
+}
+
 const products = crud({
   label: "Product",
   model: () => prisma.product,
@@ -347,6 +431,9 @@ const products = crud({
   list: { include: productListInclude, orderBy: { createdAt: "desc" } },
   prepare: prepareProduct,
   save: saveProduct,
+  audit: { entityType: "product", name: (r) => r.name },
+  findExisting: (id) => prisma.product.findUnique({ where: { id }, include: productRows }),
+  changes: productChanges,
 });
 
 // ---------------------------------------------------------------------------
@@ -396,8 +483,9 @@ export class AdminController {
   });
 
   static updateOrderStatus = asyncHandler(async (req, res) => {
-    const order = await changeOrderStatus(req.params.id, req.body);
-    return reply(res, "Order status updated successfully", order);
+    const result = await applyOrderStatus(req.params.id, req.body);
+    if (result.changed) await audit(req, orderStatusAuditEntry(result));
+    return reply(res, "Order status updated successfully", result.order);
   });
 
   /** Everything a shipping label and a bill need: the orders (in the order requested) and the seller's details. */
@@ -418,10 +506,14 @@ export class AdminController {
 
   static updateShipment = asyncHandler(async (req, res) => {
     const { courierName, trackingNumber } = req.body as { courierName: string | null; trackingNumber: string | null };
-    const order = await prisma.order.findUnique({ where: { id: req.params.id }, select: { orderStatus: true } });
+    const order = await prisma.order.findUnique({ where: { id: req.params.id }, select: { orderStatus: true, invoiceId: true, courierName: true, trackingNumber: true } });
     if (!order) throw AppError.notFound("Order not found");
     if (order.orderStatus === OrderStatus.CANCELED) throw AppError.conflict("This order was cancelled");
     const updated = await prisma.order.update({ where: { id: req.params.id }, data: { courierName, trackingNumber } });
+    const changes = diffFields(order, { courierName, trackingNumber });
+    if (changes) {
+      await audit(req, { action: "order.shipment", entityType: "order", entityId: updated.id, summary: `Order #${order.invoiceId}: courier details saved`, changes });
+    }
     return reply(res, "Courier details saved", updated);
   });
 
@@ -467,6 +559,15 @@ export class AdminController {
       data: { status },
       select: { id: true, name: true, email: true, role: true, status: true },
     });
+    if (target.status !== status) {
+      await audit(req, {
+        action: status ? "user.enable" : "user.disable",
+        entityType: "user",
+        entityId: id,
+        summary: `Account ${target.email} ${status ? "enabled" : "disabled"}`,
+        changes: { status: { from: target.status, to: status } },
+      });
+    }
     return reply(res, "User status updated", user);
   });
 
@@ -478,6 +579,7 @@ export class AdminController {
       data: { name, email, phone, role, status: true, password: await bcrypt.hash(password, 10) },
       select: { id: true, name: true, email: true, role: true },
     });
+    await audit(req, { action: "user.create", entityType: "user", entityId: user.id, summary: `Created ${user.role} account ${user.name} <${user.email}>` });
     return reply(res, "User created", user, 201);
   });
 
@@ -540,14 +642,18 @@ export class AdminController {
   });
 
   static updateStoreContent = asyncHandler(async (req, res) => {
-    const data = await prisma.$transaction(async (tx) => {
+    const { prev, next: data } = await prisma.$transaction(async (tx) => {
       // Two admins saving different sections must not undo each other.
       await tx.$executeRaw`INSERT INTO "StoreContent" ("id", "data", "updatedAt") VALUES ('main', '{}', NOW()) ON CONFLICT ("id") DO NOTHING`;
       const [row] = await tx.$queryRaw<{ data: Prisma.JsonObject }[]>`SELECT "data" FROM "StoreContent" WHERE "id" = 'main' FOR UPDATE`;
       const next = { ...row.data, ...req.body };
       await tx.storeContent.update({ where: { id: "main" }, data: { data: next } });
-      return next;
+      return { prev: row.data, next };
     });
+    const changes = diffFields(prev, req.body);
+    if (changes) {
+      await audit(req, { action: "content.update", entityType: "content", entityId: "main", summary: `Store content updated: ${Object.keys(req.body).join(", ")}`, changes });
+    }
     return reply(res, "Store content saved", mergeStoreContent(data));
   });
 
@@ -556,7 +662,10 @@ export class AdminController {
   });
 
   static updateFooterSetting = asyncHandler(async (req, res) => {
+    const existing = await prisma.footerSetting.findUnique({ where: { id: "main" } });
     const saved = await prisma.footerSetting.upsert({ where: { id: "main" }, update: req.body, create: { ...req.body, id: "main" } });
+    const changes = diffFields(existing, req.body);
+    if (changes) await audit(req, { action: "footer.update", entityType: "footer", entityId: "main", summary: "Footer updated", changes });
     return reply(res, "Footer updated", saved);
   });
 
@@ -600,8 +709,19 @@ export class AdminController {
   });
 
   static updateReviewStatus = asyncHandler(async (req, res) => {
-    const review = await prisma.productReview.update({ where: { id: req.params.id }, data: { status: req.body.status } });
-    return reply(res, "Review status updated", review);
+    const review = await prisma.productReview.update({
+      where: { id: req.params.id },
+      data: { status: req.body.status },
+      include: { product: { select: { name: true } } },
+    });
+    const { product, ...row } = review;
+    await audit(req, {
+      action: review.status ? "review.approve" : "review.hide",
+      entityType: "review",
+      entityId: review.id,
+      summary: `Review on "${product.name}" ${review.status ? "approved" : "hidden"}`,
+    });
+    return reply(res, "Review status updated", row);
   });
 
   // ----- Flash sale -----
@@ -622,18 +742,27 @@ export class AdminController {
     const flashSale = existing
       ? await prisma.flashSale.update({ where: { id: existing.id }, data: { endDate, showAtHome } })
       : await prisma.flashSale.create({ data: { endDate: endDate!, showAtHome: showAtHome ?? false } });
+    const changes = diffFields(existing, { endDate, showAtHome });
+    if (changes) await audit(req, { action: "flash_sale.update", entityType: "flash_sale", entityId: flashSale.id, summary: "Flash sale settings updated", changes });
     return reply(res, "Flash sale updated", flashSale);
   });
 
   static addFlashSaleProduct = asyncHandler(async (req, res) => {
     const { flashSaleId, productId, salePrice, showAtHome } = req.body as { flashSaleId: string; productId: string; salePrice?: number | null; showAtHome: boolean };
     if (!(await prisma.flashSale.findUnique({ where: { id: flashSaleId }, select: { id: true } }))) throw fieldError("flashSaleId", "Flash sale not found");
-    const product = await prisma.product.findUnique({ where: { id: productId }, select: { price: true } });
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { price: true, name: true } });
     if (!product) throw fieldError("productId", "Product not found");
     assertSalePrice(salePrice, product.price);
 
     try {
       const item = await prisma.flashSaleProduct.create({ data: { flashSaleId, productId, salePrice, showAtHome, status: true } });
+      await audit(req, {
+        action: "flash_sale.product_add",
+        entityType: "flash_sale",
+        entityId: item.id,
+        summary: `"${product.name}" added to flash sale`,
+        changes: diffFields(null, { salePrice: salePrice ?? null, showAtHome }),
+      });
       return reply(res, "Product added to flash sale", item, 201);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw AppError.conflict("This product is already in the flash sale");
@@ -643,15 +772,25 @@ export class AdminController {
 
   static updateFlashSaleProduct = asyncHandler(async (req, res) => {
     const { salePrice, showAtHome } = req.body as { salePrice?: number | null; showAtHome?: boolean };
-    const item = await prisma.flashSaleProduct.findUnique({ where: { id: req.params.id }, select: { product: { select: { price: true } } } });
+    const item = await prisma.flashSaleProduct.findUnique({
+      where: { id: req.params.id },
+      select: { salePrice: true, showAtHome: true, product: { select: { price: true, name: true } } },
+    });
     if (!item) throw AppError.notFound("This product is not in the flash sale");
     assertSalePrice(salePrice, item.product.price);
     const updated = await prisma.flashSaleProduct.update({ where: { id: req.params.id }, data: { salePrice, showAtHome } });
+    const changes = diffFields(item, { salePrice, showAtHome });
+    if (changes) {
+      await audit(req, { action: "flash_sale.product_update", entityType: "flash_sale", entityId: updated.id, summary: `"${item.product.name}" updated in flash sale`, changes });
+    }
     return reply(res, "Flash sale price saved", updated);
   });
 
   static removeFlashSaleProduct = asyncHandler(async (req, res) => {
+    const item = await prisma.flashSaleProduct.findUnique({ where: { id: req.params.id }, select: { product: { select: { name: true } } } });
+    if (!item) throw AppError.notFound("This product is not in the flash sale");
     await prisma.flashSaleProduct.delete({ where: { id: req.params.id } });
+    await audit(req, { action: "flash_sale.product_remove", entityType: "flash_sale", entityId: req.params.id, summary: `"${item.product.name}" removed from flash sale` });
     return reply(res, "Product removed from flash sale");
   });
 
@@ -662,7 +801,10 @@ export class AdminController {
 
   static updateAdvertisement = asyncHandler(async (req, res) => {
     const { key, value } = req.body as { key: string; value: Prisma.InputJsonObject };
+    const existing = await prisma.advertisement.findUnique({ where: { key } });
     const ad = await prisma.advertisement.upsert({ where: { key }, update: { value }, create: { key, value } });
+    const changes = diffFields(existing?.value as Record<string, unknown> | undefined, value as Record<string, unknown>);
+    if (changes) await audit(req, { action: "advertisement.update", entityType: "advertisement", entityId: key, summary: `Banner "${key}" updated`, changes });
     return reply(res, "Advertisement banner updated", ad);
   });
 
@@ -677,12 +819,23 @@ export class AdminController {
   });
 
   static updateBlogCommentStatus = asyncHandler(async (req, res) => {
-    const comment = await prisma.blogComment.update({ where: { id: req.params.id }, data: { status: req.body.status } });
+    const { blog, ...comment } = await prisma.blogComment.update({
+      where: { id: req.params.id },
+      data: { status: req.body.status },
+      include: { blog: { select: { title: true } } },
+    });
+    await audit(req, {
+      action: comment.status ? "blog_comment.approve" : "blog_comment.hide",
+      entityType: "blog_comment",
+      entityId: comment.id,
+      summary: `Comment on "${blog.title}" ${comment.status ? "approved" : "hidden"}`,
+    });
     return reply(res, "Comment status updated", comment);
   });
 
   static deleteBlogComment = asyncHandler(async (req, res) => {
-    await prisma.blogComment.delete({ where: { id: req.params.id } });
+    const { blog } = await prisma.blogComment.delete({ where: { id: req.params.id }, include: { blog: { select: { title: true } } } });
+    await audit(req, { action: "blog_comment.delete", entityType: "blog_comment", entityId: req.params.id, summary: `Comment on "${blog.title}" deleted` });
     return reply(res, "Comment deleted");
   });
 
@@ -697,11 +850,18 @@ export class AdminController {
 
   static updateContactMessage = asyncHandler(async (req, res) => {
     const message = await prisma.contactMessage.update({ where: { id: req.params.id }, data: { isRead: req.body.isRead } });
+    await audit(req, {
+      action: message.isRead ? "message.read" : "message.unread",
+      entityType: "message",
+      entityId: message.id,
+      summary: `Message from ${message.email} marked as ${message.isRead ? "read" : "unread"}`,
+    });
     return reply(res, "Message updated", message);
   });
 
   static deleteContactMessage = asyncHandler(async (req, res) => {
-    await prisma.contactMessage.delete({ where: { id: req.params.id } });
+    const message = await prisma.contactMessage.delete({ where: { id: req.params.id } });
+    await audit(req, { action: "message.delete", entityType: "message", entityId: message.id, summary: `Message from ${message.email} deleted` });
     return reply(res, "Message deleted");
   });
 
@@ -762,6 +922,8 @@ export class AdminController {
     const updated = existing
       ? await prisma.generalSetting.update({ where: { id: existing.id }, data: req.body })
       : await prisma.generalSetting.create({ data: req.body });
+    const changes = diffFields(existing, req.body);
+    if (changes) await audit(req, { action: "settings.general", entityType: "settings", entityId: "general", summary: "General settings updated", changes });
     return reply(res, "General settings updated", updated);
   });
 
@@ -774,6 +936,7 @@ export class AdminController {
     const saved = existing
       ? await prisma.emailSetting.update({ where: { id: existing.id }, data })
       : await prisma.emailSetting.create({ data });
+    await auditSecretSetting(req, "email", "Email settings updated", existing, rest, "password", !keepsStoredSecret(password));
     return reply(res, "Email settings updated", { ...saved, password: mask(saved.password), hasPassword: true });
   });
 
@@ -786,6 +949,7 @@ export class AdminController {
     const saved = existing
       ? await prisma.pusherSetting.update({ where: { id: existing.id }, data })
       : await prisma.pusherSetting.create({ data });
+    await auditSecretSetting(req, "pusher", "Pusher settings updated", existing, rest, "secret", !keepsStoredSecret(secret));
     return reply(res, "Pusher settings updated", { ...saved, secret: mask(saved.secret), hasSecret: true });
   });
 
@@ -799,6 +963,8 @@ export class AdminController {
       const updated = existing
         ? await prisma.codSetting.update({ where: { id: existing.id }, data: body.settings })
         : await prisma.codSetting.create({ data: body.settings });
+      const changes = diffFields(existing, body.settings);
+      if (changes) await audit(req, { action: "settings.payment", entityType: "settings", entityId: "cod", summary: "COD settings updated", changes });
       return reply(res, "COD settings updated", updated);
     }
 
@@ -809,6 +975,8 @@ export class AdminController {
           // Key columns are mandatory in the schema but unused: real keys come from the environment.
           data: { ...(body.settings as Prisma.RazorpaySettingUncheckedCreateInput), razorpayKey: "managed-by-environment", razorpaySecretKey: "managed-by-environment" },
         });
+    const changes = diffFields(existing, body.settings as Record<string, unknown>);
+    if (changes) await audit(req, { action: "settings.payment", entityType: "settings", entityId: "razorpay", summary: "RAZORPAY settings updated", changes });
     return reply(res, "RAZORPAY settings updated", {
       id: saved.id,
       status: saved.status,

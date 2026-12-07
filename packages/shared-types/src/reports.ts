@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emptyToUndefined } from "./common";
+import { emptyToUndefined, isoDay } from "./common";
 import { OrderStatusEnum, PaymentMethodEnum } from "./order";
 
 export const ORDERS_EXPORT_MAX_DAYS = 366;
@@ -12,15 +12,6 @@ export const REPORT_TOP_STATES = 15;
 export const REPORT_TOP_CANCELLATIONS = 15;
 export const CANCELLATION_MIN_ORDERS = 5;
 
-const isoDay = (label: string) =>
-  z
-    .string({ required_error: `${label} date is required` })
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} date must look like 2026-11-30`)
-    .refine((v) => {
-      const d = new Date(`${v}T00:00:00Z`);
-      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "2000-01-01" && v <= "2100-12-31";
-    }, `${label} date is not a valid date`);
 const dayNo = (v: string) => Date.parse(`${v}T00:00:00Z`) / 86_400_000;
 
 /** Store-zone calendar days, both inclusive. */

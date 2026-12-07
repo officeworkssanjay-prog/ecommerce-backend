@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-/** Search field for admin lists. Reports the text once typing pauses. */
-export function SearchBox({ label, onSearch, className }: { label: string; onSearch: (q: string) => void; className?: string }) {
+/**
+ * Search field for admin lists. Reports the text once typing pauses. `defaultValue` only fills the field
+ * (the caller already searches for it), so it does not report a search by itself.
+ */
+export function SearchBox({ label, onSearch, className, defaultValue }: { label: string; onSearch: (q: string) => void; className?: string; defaultValue?: string }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     if (text === null) return; // nothing typed yet
@@ -23,7 +26,7 @@ export function SearchBox({ label, onSearch, className }: { label: string; onSea
         aria-label={label}
         placeholder={label}
         maxLength={100}
-        value={text ?? ""}
+        value={text ?? defaultValue ?? ""}
         onChange={(e) => setText(e.target.value)}
         className="h-10 w-full rounded-md border border-sand bg-white pl-9 pr-3 text-sm text-ink placeholder:text-ink/40 focus:border-gold focus:outline-none"
       />

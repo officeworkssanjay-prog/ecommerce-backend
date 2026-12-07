@@ -72,6 +72,7 @@ model User {
   sentMessages     Chat[]          @relation("SentMessages")
   receivedMessages Chat[]          @relation("ReceivedMessages")
   passwordResets   PasswordReset[]
+  auditLogs        AuditLog[]
 
   @@index([email])
   @@index([role])
@@ -695,4 +696,24 @@ model FooterSetting {
   copyright       String?
   paymentMethods  String[]
   updatedAt       DateTime @updatedAt
+}
+
+/// Who changed what in the admin panel. Rows are only added, never edited.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorName  String   // Snapshot, so the row still reads well if the account is renamed or deleted
+  action     String   // e.g. "order.status", "product.update", "settings.general"
+  entityType String   // e.g. "order", "product", "settings"
+  entityId   String?
+  summary    String   // One line for people, e.g. "Order #123456: Pending -> Shipped"
+  changes    Json?    // { field: { from, to } } where useful
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
 }

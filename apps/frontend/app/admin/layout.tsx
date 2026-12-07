@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BadgePercent,
+  Bell,
+  BellOff,
   BookOpen,
   Boxes,
   FileSpreadsheet,
@@ -12,6 +14,7 @@ import {
   FolderTree,
   ExternalLink,
   Gem,
+  History,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
@@ -40,6 +43,8 @@ import { useStore } from "@/context/StoreContext";
 import { AdminShellSkeleton } from "@/components/admin/AdminSkeletons";
 import { UnreadBadge } from "@/components/admin/chat/UnreadBadge";
 import { useChatUnread } from "@/components/admin/chat/useChatUnread";
+import { NewOrdersToast } from "@/components/admin/orders/NewOrdersToast";
+import { useNewOrderSound, useNewOrders } from "@/components/admin/orders/useNewOrders";
 import { cn } from "@/lib/cn";
 
 const NAV = [
@@ -48,6 +53,7 @@ const NAV = [
     items: [
       { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/admin/reports", label: "Reports", icon: FileSpreadsheet },
+      { href: "/admin/activity", label: "Activity log", icon: History },
     ],
   },
   {
@@ -100,6 +106,8 @@ const NAV = [
 ];
 
 const PRINT_PATH = "/admin/orders/print";
+const ORDERS_PATH = "/admin/orders";
+const newOrdersLabel = (n: number) => (n === 1 ? "1 new order" : `${n} new orders`);
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin, logout } = useAuth();
@@ -110,6 +118,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === pathname;
   const chatUnread = useChatUnread(isAdmin && pathname !== PRINT_PATH);
+  const onOrdersPage = pathname === ORDERS_PATH;
+  const newOrders = useNewOrders(isAdmin && pathname !== PRINT_PATH, onOrdersPage);
+  const [soundOn, toggleSound] = useNewOrderSound();
 
   // proxy.ts already blocks non-admins; this covers a session that expires while the page is open.
   useEffect(() => {
@@ -142,6 +153,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
                     {label}
                     {href === "/admin/chat" && <UnreadBadge count={chatUnread} className="ml-auto" />}
+                    {href === ORDERS_PATH && <UnreadBadge count={newOrders.count} label={newOrdersLabel} className="ml-auto" />}
                   </Link>
                 </li>
               );
@@ -192,13 +204,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => setOpenFor(pathname)} aria-expanded={open} aria-label="Open admin menu" className="relative rounded p-1.5 text-ink hover:bg-parchment lg:hidden">
               <Menu className="h-5 w-5" />
-              {chatUnread > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gold-dark" />}
+              {(chatUnread > 0 || newOrders.count > 0) && <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gold-dark" />}
             </button>
             <span className="lg:hidden">
               <Boxes className="h-5 w-5 text-gold-dark" aria-hidden />
             </span>
           </div>
           <div className="flex items-center gap-4 text-sm">
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              aria-label="Sound for new orders"
+              title="Sound for new orders"
+              className="rounded p-1.5 text-ink/70 hover:bg-parchment hover:text-gold-dark"
+            >
+              {soundOn ? <Bell className="h-4 w-4" aria-hidden /> : <BellOff className="h-4 w-4" aria-hidden />}
+            </button>
             <Link href="/" target="_blank" className="inline-flex items-center gap-1.5 text-ink/70 hover:text-gold-dark">
               <ExternalLink className="h-4 w-4" aria-hidden /> View store
             </Link>
@@ -212,6 +234,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
         <div className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</div>
       </div>
+      <NewOrdersToast toast={newOrders.toast} onClose={newOrders.dismiss} onOrdersPage={onOrdersPage} />
     </div>
   );
 }

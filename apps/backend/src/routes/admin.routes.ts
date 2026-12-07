@@ -49,9 +49,11 @@ import {
   UpdateSubCategorySchema,
   UpdateUserStatusSchema,
 } from "@ecommerce/shared-types";
+import { ActivityQuerySchema, BulkOrderStatusSchema, BulkProductsApplySchema, BulkProductsPreviewSchema, NewOrdersQuerySchema } from "@ecommerce/shared-types";
 import { ReportCodQuerySchema, ReportCodUnreconciledQuerySchema, ReportCustomersQuerySchema, ReportGstQuerySchema, ReportOrdersExportQuerySchema } from "@ecommerce/shared-types";
 import { AdminController as C } from "../controllers/admin.controller";
 import { ReportsController as R } from "../controllers/reports.controller";
+import { AdminToolsController as T } from "../controllers/admin-tools.controller";
 import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
@@ -93,6 +95,10 @@ router.get("/reports/cod", validate({ query: ReportCodQuerySchema }), R.getCod);
 router.get("/reports/cod/unreconciled", validate({ query: ReportCodUnreconciledQuerySchema }), R.getCodUnreconciled);
 router.get("/reports/cod/unreconciled.csv", R.exportCodUnreconciled);
 
+// 1c. Activity log
+router.get("/activity", validate({ query: ActivityQuerySchema }), T.getActivity);
+router.get("/activity/actors", T.getActivityActors);
+
 // 2. User & Customer Management
 router.get("/users", validate({ query: AdminUsersQuerySchema }), C.getUsers);
 router.post("/users", validate({ body: CreateUserSchema }), C.createUser);
@@ -111,6 +117,9 @@ resource("/child-categories", { list: C.getChildCategories, create: C.createChil
 resource("/brands", { list: C.getBrands, create: C.createBrand, update: C.updateBrand, remove: C.deleteBrand }, CreateBrandSchema, UpdateBrandSchema);
 
 // 6. Products
+router.get("/products/bulk.csv", T.exportProductsCsv);
+router.post("/products/bulk/preview", validate({ body: BulkProductsPreviewSchema }), T.previewBulkProducts);
+router.post("/products/bulk/apply", validate({ body: BulkProductsApplySchema }), T.applyBulkProducts);
 // Registered first, so the list accepts search and paging.
 router.get("/products", validate({ query: AdminProductsQuerySchema }), C.getProducts);
 resource("/products", { list: C.getProducts, create: C.createProduct, update: C.updateProduct, remove: C.deleteProduct }, CreateProductAdminSchema, UpdateProductAdminSchema);
@@ -120,6 +129,8 @@ router.get("/reviews", C.getReviews);
 router.put("/reviews/:id/status", validate({ ...id, body: ReviewStatusSchema }), C.updateReviewStatus);
 
 // 8. Orders & logistics pipeline
+router.get("/orders/new-count", validate({ query: NewOrdersQuerySchema }), T.newOrdersCount);
+router.post("/orders/bulk-status", validate({ body: BulkOrderStatusSchema }), T.bulkOrderStatus);
 router.get("/orders", validate({ query: AdminOrdersQuerySchema }), C.getOrders);
 router.get("/orders/print", validate({ query: PrintOrdersQuerySchema }), C.getOrdersForPrint);
 router.put("/orders/:id/shipment", validate({ ...id, body: UpdateShipmentSchema }), C.updateShipment);

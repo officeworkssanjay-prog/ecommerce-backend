@@ -1,5 +1,7 @@
-import { OrderStatus, PaymentStatus, prisma } from "@ecommerce/database";
+import { Order, OrderStatus, PaymentStatus, prisma } from "@ecommerce/database";
+import type { AuditChanges } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
+import type { AuditEntry } from "./audit.service";
 import { restockOrder } from "./checkout.service";
 
 /** Orders move forward through fulfilment; the only way out of the flow early is CANCELED. */
@@ -18,11 +20,23 @@ const awaitsOnlinePayment = (order: { paymentMethod: string; paymentStatus: Paym
   order.paymentMethod !== "COD" && order.paymentStatus === "UNPAID";
 
 const label = (s: string) => s.toLowerCase().replace(/_/g, " ");
+/** "PROCESSED_AND_READY_TO_SHIP" -> "Processed and ready to ship". */
+export const statusLabel = (s: string) => {
+  const l = label(s);
+  return l.charAt(0).toUpperCase() + l.slice(1);
+};
 
-export async function changeOrderStatus(
+type StatusInput = { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus };
+
+export async function changeOrderStatus(orderId: string, input: StatusInput) {
+  return (await applyOrderStatus(orderId, input)).order;
+}
+
+/** Like changeOrderStatus, and also says what the order looked like before and whether anything changed. */
+export async function applyOrderStatus(
   orderId: string,
-  input: { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus }
-) {
+  input: StatusInput
+): Promise<{ order: Order; before: { invoiceId: number; orderStatus: OrderStatus; paymentStatus: PaymentStatus }; changed: boolean }> {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw AppError.notFound("Order not found");
@@ -53,7 +67,8 @@ export async function changeOrderStatus(
       data.paymentStatus = "PAID";
     }
 
-    if (Object.keys(data).length === 0) return order;
+    const before = { invoiceId: order.invoiceId, orderStatus: order.orderStatus, paymentStatus: order.paymentStatus };
+    if (Object.keys(data).length === 0) return { order, before, changed: false };
 
     // Guarded write: fails if someone else changed the status, or a payment arrived, meanwhile
     const res = await tx.order.updateMany({
@@ -64,6 +79,28 @@ export async function changeOrderStatus(
 
     if (data.orderStatus === "CANCELED") await restockOrder(tx, orderId);
 
-    return tx.order.findUniqueOrThrow({ where: { id: orderId } });
+    return { order: await tx.order.findUniqueOrThrow({ where: { id: orderId } }), before, changed: true };
   });
+}
+
+/** Activity-log row for a status change that went through. */
+export function orderStatusAuditEntry(result: Awaited<ReturnType<typeof applyOrderStatus>>, suffix = ""): AuditEntry {
+  const { order, before } = result;
+  const changes: AuditChanges = {};
+  const parts: string[] = [];
+  if (order.orderStatus !== before.orderStatus) {
+    changes.orderStatus = { from: before.orderStatus, to: order.orderStatus };
+    parts.push(`${statusLabel(before.orderStatus)} → ${statusLabel(order.orderStatus)}`);
+  }
+  if (order.paymentStatus !== before.paymentStatus) {
+    changes.paymentStatus = { from: before.paymentStatus, to: order.paymentStatus };
+    parts.push(order.paymentStatus === "PAID" ? "marked paid" : "marked unpaid");
+  }
+  return {
+    action: "order.status",
+    entityType: "order",
+    entityId: order.id,
+    summary: `Order #${before.invoiceId}: ${parts.join("; ")}${suffix}`,
+    changes,
+  };
 }

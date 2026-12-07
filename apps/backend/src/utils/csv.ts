@@ -1,4 +1,5 @@
 import { Response } from "express";
+import { AppError } from "./errors";
 
 export type CsvValue = string | number | boolean | null | undefined;
 
@@ -67,4 +68,62 @@ export async function streamCsv(res: Response, filename: string, header: string[
     return;
   }
   res.end();
+}
+
+const CELL_END = new Set([44, 13, 10]); // , CR LF
+
+/**
+ * RFC 4180 reader: "," between fields, "..." quotes a field ("" is a quote inside it), CRLF / LF / CR end a record.
+ * Records whose cells are all blank are skipped. Undoes csvCell's formula guard so download -> upload round-trips.
+ */
+export function parseCsv(text: string): string[][] {
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const records: string[][] = [];
+  let record: string[] = [];
+  let cell = "";
+  let i = 0;
+  const n = src.length;
+
+  const endCell = () => {
+    record.push(cell.length > 1 && cell[0] === "'" && FORMULA_START.test(cell[1]) ? cell.slice(1) : cell);
+    cell = "";
+  };
+  const endRecord = () => {
+    endCell();
+    if (record.some((c) => c.trim() !== "")) records.push(record);
+    record = [];
+  };
+
+  while (i < n) {
+    const ch = src[i];
+    if (ch === '"' && cell === "") {
+      // Quoted field: read up to the closing quote in slices rather than char by char.
+      let start = ++i;
+      for (;;) {
+        const q = src.indexOf('"', i);
+        if (q < 0) throw AppError.badRequest("The file is not a valid CSV (a quote is not closed)");
+        cell += src.slice(start, q);
+        if (src[q + 1] === '"') {
+          cell += '"';
+          i = start = q + 2;
+        } else {
+          i = q + 1;
+          break;
+        }
+      }
+    } else if (ch === ",") {
+      endCell();
+      i++;
+    } else if (ch === "\r" || ch === "\n") {
+      endRecord();
+      i += ch === "\r" && src[i + 1] === "\n" ? 2 : 1;
+    } else {
+      let j = i + 1;
+      while (j < n && !CELL_END.has(src.charCodeAt(j))) j++;
+      cell += src.slice(i, j);
+      i = j;
+    }
+  }
+  if (cell !== "" || record.length) endRecord();
+  return records;
 }
