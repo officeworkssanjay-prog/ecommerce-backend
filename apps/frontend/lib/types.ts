@@ -301,3 +301,53 @@ export interface AdminSettings {
     cod: { status: boolean } | null;
   };
 }
+
+// ---------- Admin tools (mirror of packages/shared-types/src/admin-tools.ts) ----------
+export interface BulkOrderFailure { id: string; invoiceId: number | null; reason: string }
+export interface BulkOrderStatusResult { updated: number; unchanged: number; failed: BulkOrderFailure[] }
+
+export type BulkProductField = "name" | "price" | "offerPrice" | "qty" | "status";
+export type BulkValue = string | number | boolean | null;
+export interface BulkProductChange {
+  /** Spreadsheet row number (header = row 1). */
+  row: number;
+  productId: string;
+  sku: string;
+  /** Current name in the store. */
+  name: string;
+  changes: { field: BulkProductField; from: BulkValue; to: BulkValue }[];
+}
+export interface BulkRowError { row: number; sku: string | null; field: BulkProductField | "sku" | null; message: string }
+export interface BulkProductsPreview {
+  /** Pass back to /apply unchanged. */
+  token: string;
+  totalRows: number;
+  changed: BulkProductChange[];
+  unchangedCount: number;
+  errors: BulkRowError[];
+  errorCount: number;
+}
+export interface BulkProductsApplyResult { updated: number }
+
+export interface NewOrderSummary { id: string; invoiceId: number; amount: number; customer: string; createdAt: string }
+export interface NewOrdersResponse { count: number; latest: NewOrderSummary[]; serverTime: string }
+
+export type AuditEntityType =
+  | "order" | "product" | "category" | "subcategory" | "childcategory" | "brand" | "coupon" | "slider"
+  | "shipping_rule" | "pincode" | "menu_item" | "blog_category" | "blog" | "blog_comment" | "review"
+  | "message" | "advertisement" | "flash_sale" | "user" | "settings" | "content" | "footer";
+export type AuditChanges = Record<string, { from: unknown; to: unknown }>;
+export interface ActivityRow {
+  id: string;
+  createdAt: string;
+  actorId: string | null;
+  actorName: string;
+  action: string;
+  entityType: AuditEntityType;
+  entityId: string | null;
+  summary: string;
+  changes: AuditChanges | null;
+  /** Search term for linking: order -> invoice no., product -> SKU (else name), user -> email; null if gone. */
+  ref: string | null;
+}
+export interface ActivityActor { id: string; name: string }

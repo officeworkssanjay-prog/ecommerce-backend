@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { KeyRound, UserPlus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api, errorMessage, qs } from "@/lib/api";
@@ -13,6 +14,7 @@ import { useFeedback } from "@/components/ui/Feedback";
 import { Select } from "@/components/ui/Field";
 import { ErrorState } from "@/components/ui/States";
 import { DataTable, PageHeader, StatusPill } from "@/components/admin/AdminKit";
+import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import type { Column } from "@/components/admin/AdminKit";
 import { SearchBox } from "@/components/admin/SearchBox";
 import { ResetLinkModal } from "@/components/admin/users/ResetLinkModal";
@@ -29,7 +31,9 @@ interface AdminUser {
   createdAt: string;
 }
 
-export default function AdminUsersPage() {
+/** `?q=` (e.g. from the activity log) opens the list already searched. */
+function UsersView() {
+  const params = useSearchParams();
   const { confirm, toast } = useFeedback();
   const { user: me } = useAuth();
   const [role, setRole] = useState("");
@@ -40,7 +44,8 @@ export default function AdminUsersPage() {
   const [link, setLink] = useState<ResetLink | null>(null);
   const closeLink = useCallback(() => setLink(null), []);
 
-  const [q, setQ] = useState("");
+  const [initialQ] = useState(() => (params.get("q") ?? "").trim().slice(0, 100));
+  const [q, setQ] = useState(initialQ);
   const [page, setPage] = useState(1);
   const list = useApi(() => api.get<AdminUser[]>(`/admin/users${qs({ role, status, q, page })}`), [role, status, q, page]);
   const { loading, message, reload } = list;
@@ -133,7 +138,7 @@ export default function AdminUsersPage() {
         }
       />
       <div className="mb-4 flex flex-wrap gap-3">
-        <SearchBox label="Name, email or phone" onSearch={(text) => filter(() => setQ(text))} />
+        <SearchBox label="Name, email or phone" defaultValue={initialQ} onSearch={(text) => filter(() => setQ(text))} />
         <Select aria-label="Filter by role" value={role} onChange={(e) => filter(() => setRole(e.target.value))} className="w-44">
           <option value="">All roles</option>
           <option value="USER">Customers</option>
@@ -155,5 +160,13 @@ export default function AdminUsersPage() {
       <UserFormModal open={formOpen} onClose={() => setFormOpen(false)} onSaved={reload} />
       {link && <ResetLinkModal link={link} onClose={closeLink} />}
     </div>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<AdminPageSkeleton />}>
+      <UsersView />
+    </Suspense>
   );
 }

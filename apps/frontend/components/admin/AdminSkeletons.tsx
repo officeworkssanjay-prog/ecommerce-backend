@@ -147,14 +147,84 @@ export function AdminSingleFormPageSkeleton({ fields = 6 }: { fields?: number })
 }
 
 /** Dashboard: heading, the five figure cards and the recent orders table. */
+function TileShapes({ lines = 2 }: { lines?: number }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-sand bg-white p-5">
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-9 w-32" />
+      {times(lines).map((i) => (
+        <Skeleton key={i} className={cn("h-3", i === 0 ? "w-20" : "w-40")} />
+      ))}
+    </div>
+  );
+}
+
+/** Dashboard headline: three period tiles over three money tiles. */
+export function AdminDashboardStatsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading dashboard…" className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {times(3).map((i) => (
+          <TileShapes key={i} lines={2} />
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {times(3).map((i) => (
+          <TileShapes key={i} lines={1} />
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
+/** Side-by-side list panels (status, attention, rankings). */
+export function AdminDashboardPanelsSkeleton({ columns = 2 }: { columns?: 2 | 3 }) {
+  return (
+    <SkeletonRegion className={cn("grid gap-4", columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
+      {times(columns).map((i) => (
+        <div key={i} className="space-y-4 rounded-lg border border-sand bg-white p-5">
+          <Skeleton className="h-5 w-40" />
+          {times(5).map((j) => (
+            <div key={j} className="flex items-center justify-between gap-4">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-12" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
+/** Column chart: heading, controls and a plot of the same height as the real chart. */
+export function AdminChartSkeleton() {
+  return (
+    <SkeletonRegion label="Loading chart…" className="rounded-lg border border-sand bg-white p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <Skeleton className="h-8 w-48" />
+      </div>
+      <div className="mt-4 flex h-64 items-end gap-1.5">
+        {times(30).map((i) => (
+          <div key={i} className="flex-1" style={{ height: `${25 + ((i * 37) % 70)}%` }}>
+            <Skeleton className="h-full w-full rounded-t-md" />
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  );
+}
+
 export function AdminDashboardSkeleton() {
   return (
     <div className="space-y-6">
       <HeaderShapes action={false} />
-      <AdminStatsSkeleton />
-      <div aria-hidden>
-        <TableShapes rows={5} />
-      </div>
+      <AdminDashboardStatsSkeleton />
+      <AdminDashboardPanelsSkeleton />
+      <AdminChartSkeleton />
     </div>
   );
 }

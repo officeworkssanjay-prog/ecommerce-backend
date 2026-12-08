@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { prisma, Role } from "@ecommerce/database";
 import { ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from "@ecommerce/shared-types";
 import { env } from "../config/env";
+import { audit } from "../services/audit.service";
 import { createResetLink, recordResetRequest, resetPassword } from "../services/password-reset.service";
 import { AppError } from "../utils/errors";
 
@@ -111,6 +112,9 @@ export class AuthController {
   /** Admin only: the token is shown once, the web app turns it into a link. */
   static async createResetLink(req: Request, res: Response) {
     const data = await createResetLink(req.user!, req.params.id);
+    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { email: true } });
+    // The token is a secret link: only the fact that one was made is recorded.
+    await audit(req, { action: "user.reset_link", entityType: "user", entityId: req.params.id, summary: `Password reset link created for ${user?.email ?? "a deleted account"}` });
     res.set("Cache-Control", "no-store");
     return res.status(201).json({ success: true, message: "Reset link created", data });
   }
