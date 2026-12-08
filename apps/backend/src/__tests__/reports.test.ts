@@ -481,8 +481,10 @@ describe("customers report", () => {
     const bState = `  ${topState.toUpperCase()} `;
     await addOrder({ userId: users.b.id, amount: 1000, at: now - 3 * DAY, address: { name: "B", state: bState } });
     await addOrder({ userId: users.b.id, amount: 2000, method: "RAZORPAY", paid: true, at: now - 9 * DAY, address: { name: "B", state: bState } });
-    await addOrder({ userId: users.c.id, amount: 300, at: now - 400 * DAY });
-    await addOrder({ userId: users.c.id, amount: 400, at: now - HOUR });
+    // Own state, so these never land in the busiest state checked below (that can be the default Rajasthan).
+    const cAddress = { name: "C", state: `Teststate C ${uniq}`, city: "Y" };
+    await addOrder({ userId: users.c.id, amount: 300, at: now - 400 * DAY, address: cAddress });
+    await addOrder({ userId: users.c.id, amount: 400, at: now - HOUR, address: cAddress });
     await addOrder({ userId: users.d.id, amount: 900, status: "CANCELED", at: now - HOUR });
   });
 
