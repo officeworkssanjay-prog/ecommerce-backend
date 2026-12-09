@@ -8,3 +8,4 @@ export * from "./content";
 export * from "./gst";
 export * from "./reports";
 export * from "./admin-tools";
+export * from "./shipping";

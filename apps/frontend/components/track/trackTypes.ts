@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/lib/types";
+import type { OrderStatus, PublicShipment } from "@/lib/types";
 
 export interface TrackedOrder {
   id: string;
@@ -9,6 +9,7 @@ export interface TrackedOrder {
   updatedAt: string;
   courierName?: string | null;
   trackingNumber?: string | null;
+  shipment?: PublicShipment | null;
   orderProducts: { productName: string; qty: number; unitPrice: number }[];
 }
 

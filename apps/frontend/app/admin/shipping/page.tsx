@@ -5,18 +5,20 @@ import { Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatMoney } from "@/lib/format";
-import type { ShippingRule } from "@/lib/types";
+import type { ShippingRule, ShippingSettings } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/States";
 import { useFeedback } from "@/components/ui/Feedback";
 import { DataTable, PageHeader, StatusPill } from "@/components/admin/AdminKit";
 import { ShippingForm } from "@/components/admin/content/ShippingForm";
 import { RowActions, deleteWithConfirm, patchRecord } from "@/components/admin/content/helpers";
+import { ShiprocketSettingsCard } from "@/components/admin/shipping/ShiprocketSettingsCard";
 
 export default function ShippingPage() {
   const fb = useFeedback();
   const { data, loading, error, message, reload } = useApi(async () => (await api.get<ShippingRule[]>("/admin/shipping-rules")).data);
   const [editing, setEditing] = useState<ShippingRule | null | "new">(null);
+  const courier = useApi(async () => (await api.get<ShippingSettings>("/admin/shipping/settings")).data);
 
   const columns = [
     { key: "name", header: "Name", render: (r: ShippingRule) => <span className="font-medium">{r.name}</span> },
@@ -57,6 +59,14 @@ export default function ShippingPage() {
 
   return (
     <div>
+      <div className="mb-8">
+        {courier.error ? (
+          <ErrorState message={courier.message} onRetry={courier.reload} />
+        ) : courier.data ? (
+          // Keyed by the saved values, so the form starts again from what the server stored.
+          <ShiprocketSettingsCard key={JSON.stringify(courier.data)} value={courier.data} onSaved={courier.reload} />
+        ) : null}
+      </div>
       <PageHeader
         title="Shipping rules"
         description="Flat cost charges the same amount on every order. Minimum order cost applies only when the order total reaches the stated amount."

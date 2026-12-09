@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { publicShipment } from "../services/shipment.service";
 import { prisma } from "@ecommerce/database";
 import { CheckoutInput, PricingRequest, VerifyPaymentInput } from "@ecommerce/shared-types";
 import { CheckoutService } from "../services/checkout.service";
@@ -97,7 +98,9 @@ export class OrderController {
       orderBy: { createdAt: "desc" },
       include: { orderProducts: true, transaction: true },
     });
-    return res.json({ success: true, data: orders });
+    // Parcel tracking only for orders that have been handed to a courier.
+    const shipped = await Promise.all(orders.map(async (o) => ({ ...o, shipment: o.trackingNumber ? await publicShipment(o.id) : null })));
+    return res.json({ success: true, data: shipped });
   }
 
   /**
@@ -128,6 +131,6 @@ export class OrderController {
     if (!order || orderEmail !== email) throw AppError.notFound("No order found for this invoice number and email");
 
     const { orderAddress: _omit, ...safe } = order;
-    return res.json({ success: true, data: safe });
+    return res.json({ success: true, data: { ...safe, shipment: await publicShipment(order.id) } });
   }
 }

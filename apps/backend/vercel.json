@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd ../.. && npx prisma generate --schema packages/database/prisma/schema.prisma && npx turbo run build --filter=@ecommerce/database --filter=@ecommerce/shared-types"
+  "buildCommand": "cd ../.. && npx prisma generate --schema packages/database/prisma/schema.prisma && npx turbo run build --filter=@ecommerce/database --filter=@ecommerce/shared-types",
+  "crons": [
+    {
+      "path": "/api/shipping/cron/sync",
+      "schedule": "30 3 * * *"
+    }
+  ]
 }

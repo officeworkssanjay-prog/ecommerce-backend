@@ -8,6 +8,7 @@ import { audit, diffFields, SECRET_MASK } from "../services/audit.service";
 import { applyOrderStatus, orderStatusAuditEntry } from "../services/order-status";
 import { dashboardSales, dashboardSummary, dashboardTop, LOW_STOCK_AT } from "../services/dashboard.service";
 import { syncProductStock } from "../services/pricing.service";
+import { autoShipIfEnabled } from "../services/shipment.service";
 import { AppError, asyncHandler, isForeignKeyError } from "../utils/errors";
 import { uniqueSlug } from "../utils/slug";
 
@@ -475,7 +476,12 @@ export class AdminController {
       (range) =>
         prisma.order.findMany({
           where,
-          include: { user: { select: { name: true, email: true } }, orderProducts: true, transaction: true },
+          include: {
+            user: { select: { name: true, email: true } },
+            orderProducts: true,
+            transaction: true,
+            shipments: { where: { active: true }, select: { id: true, status: true, awb: true, labelUrl: true, lastError: true } },
+          },
           orderBy: [{ createdAt: "desc" }, { id: "asc" }],
           ...range,
         })
@@ -485,7 +491,9 @@ export class AdminController {
   static updateOrderStatus = asyncHandler(async (req, res) => {
     const result = await applyOrderStatus(req.params.id, req.body);
     if (result.changed) await audit(req, orderStatusAuditEntry(result));
-    return reply(res, "Order status updated successfully", result.order);
+    // "Book the parcel when an order is ready to ship" (shipping settings). A booking problem never undoes the status change.
+    const shipping = result.changed && result.order.orderStatus === "PROCESSED_AND_READY_TO_SHIP" ? await autoShipIfEnabled(result.order.id, req) : null;
+    return res.json({ success: true, message: "Order status updated successfully", data: result.order, ...(shipping && { shipping }) });
   });
 
   /** Everything a shipping label and a bill need: the orders (in the order requested) and the seller's details. */
@@ -509,6 +517,8 @@ export class AdminController {
     const order = await prisma.order.findUnique({ where: { id: req.params.id }, select: { orderStatus: true, invoiceId: true, courierName: true, trackingNumber: true } });
     if (!order) throw AppError.notFound("Order not found");
     if (order.orderStatus === OrderStatus.CANCELED) throw AppError.conflict("This order was cancelled");
+    const booked = await prisma.shipment.findFirst({ where: { orderId: req.params.id, active: true, awb: { not: null } }, select: { id: true } });
+    if (booked) throw AppError.conflict("This parcel was booked through Shiprocket, so its courier and AWB are kept in step automatically");
     const updated = await prisma.order.update({ where: { id: req.params.id }, data: { courierName, trackingNumber } });
     const changes = diffFields(order, { courierName, trackingNumber });
     if (changes) {

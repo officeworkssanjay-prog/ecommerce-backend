@@ -14,6 +14,8 @@ import { useFeedback } from "@/components/ui/Feedback";
 import { FormError, Select } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { ShipmentForm } from "./ShipmentForm";
+import { OrderShipmentPanel } from "@/components/admin/shipping/OrderShipmentPanel";
+import { useShippingSettings } from "@/components/admin/shipping/useShippingSettings";
 import { awaitsOnlinePayment, nextStatuses, ORDER_TRANSITIONS } from "./transitions";
 
 const PRINTS: [PrintType, string][] = [
@@ -36,8 +38,11 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
   const [next, setNext] = useState<OrderStatus | "">("");
   const [busy, setBusy] = useState<"status" | "paid" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shipping = useShippingSettings();
 
   if (!order) return null;
+  // Shiprocket panel when the store books through Shiprocket, or this order already has a Shiprocket parcel.
+  const viaShiprocket = shipping.shiprocket || (order.shipments?.length ?? 0) > 0;
   const options = nextStatuses(order);
   const unpaidOnline = awaitsOnlinePayment(order) && (ORDER_TRANSITIONS[order.orderStatus] ?? []).length > 0;
   const canMarkPaid = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID" && order.orderStatus !== "CANCELED";
@@ -61,8 +66,10 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
     setBusy(kind);
     setError(null);
     try {
-      await api.put(`/admin/orders/${order.id}/status`, body);
+      const res = (await api.put(`/admin/orders/${order.id}/status`, body)) as { shipping?: string };
       toast.success(success);
+      // Automatic booking on "ready to ship" (shipping settings) reports how it went.
+      if (res.shipping) toast.info(res.shipping);
       setNext("");
       onChanged();
       onClose();
@@ -181,7 +188,7 @@ export function OrderDetailModal({ order, onClose, onChanged }: { order: Order |
 
         {order.orderStatus !== "CANCELED" && (
           <Section title="Courier, label and bill">
-            <ShipmentForm key={order.id} order={order} onSaved={onChanged} />
+            {viaShiprocket ? <OrderShipmentPanel key={order.id} order={order} onChanged={onChanged} /> : <ShipmentForm key={order.id} order={order} onSaved={onChanged} />}
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand pt-4">
               {PRINTS.filter(([type]) => !printBlocker(order, type)).map(([type, label]) => (
                 <Link key={type} href={printUrl([order.id], type)} target="_blank" className={buttonClasses("outline", "sm")}>

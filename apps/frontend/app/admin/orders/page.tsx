@@ -22,6 +22,8 @@ import { OrderDetailModal } from "@/components/admin/orders/OrderDetailModal";
 import { ORDERS_REFRESH_EVENT } from "@/components/admin/orders/useNewOrders";
 import { ORDER_STATUSES } from "@/components/admin/orders/transitions";
 import { ExportOrdersControls } from "@/components/admin/reports/ExportOrdersControls";
+import { SHIPMENT_STATUS_LABELS } from "@ecommerce/shared-types";
+import { shipmentTone } from "@/components/admin/shipping/shipmentUi";
 
 /**
  * `?status=SHIPPED` (e.g. from the dashboard) opens the list already filtered; `?q=` (e.g. from the activity log)
@@ -131,7 +133,23 @@ function OrdersView() {
         </div>
       ),
     },
-    { key: "status", header: "Status", render: (o) => <Badge tone={orderStatusTone(o.orderStatus)}>{humanize(o.orderStatus)}</Badge> },
+    {
+      key: "status",
+      header: "Status",
+      render: (o) => {
+        const parcel = o.shipments?.[0];
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <Badge tone={orderStatusTone(o.orderStatus)}>{humanize(o.orderStatus)}</Badge>
+            {parcel && (
+              <span className="text-xs text-ink/60" title={parcel.lastError ?? undefined}>
+                <Badge tone={parcel.lastError ? "danger" : shipmentTone(parcel.status)}>{parcel.lastError ? "Booking incomplete" : SHIPMENT_STATUS_LABELS[parcel.status]}</Badge>
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
     {
       key: "actions",
       header: "",

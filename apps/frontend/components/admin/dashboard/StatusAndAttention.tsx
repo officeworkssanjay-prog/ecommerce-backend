@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
-import { AlertTriangle, Bell, ChevronRight, Clock, MessageCircle, MessageSquare, PackageX, Star, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, Bell, ChevronRight, Clock, MessageCircle, MessageSquare, PackageX, Star, CheckCircle2, Truck } from "lucide-react";
 import { humanize } from "@/lib/format";
 import { Badge, orderStatusTone } from "@/components/ui/Badge";
 import type { DashboardSummary } from "./types";
@@ -41,6 +41,7 @@ interface Item {
 export function AttentionBox({ a }: { a: DashboardSummary["attention"] }) {
   const items: Item[] = [
     { count: a.stalePending, label: `orders pending for more than ${a.stalePendingHours} hours`, href: "/admin/orders?status=PENDING", icon: Clock, urgent: true },
+    { count: a.shippingProblems ?? 0, label: "parcels with a delivery problem", href: "/admin/shipments", icon: Truck, urgent: true },
     { count: a.outOfStock, label: "products out of stock", href: "/admin/products?stock=out", icon: PackageX, urgent: true },
     { count: a.lowStock, label: `products with ${a.lowStockAt} or fewer left`, href: "/admin/products?stock=low", icon: AlertTriangle },
     { count: a.unseenChats, label: "unread chat messages", href: "/admin/chat", icon: MessageCircle },

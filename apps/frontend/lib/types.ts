@@ -1,4 +1,4 @@
-import type { StoreContent } from "@ecommerce/shared-types";
+import type { CourierOption, ShipmentEventRow, ShipmentProblem, ShipmentStatus, ShippingProvider, StoreContent } from "@ecommerce/shared-types";
 /** Shapes returned by the API (money is always a plain number). Extend as pages need more fields. */
 
 export type Role = "USER" | "ADMIN";
@@ -69,6 +69,11 @@ export interface Product {
   variants?: Variant[];
   imageGallery?: { id: string; image: string }[];
   reviews?: Review[];
+  /** Parcel size of one piece; empty = the store's default box. */
+  weightGrams?: number | null;
+  lengthCm?: number | string | null;
+  breadthCm?: number | string | null;
+  heightCm?: number | string | null;
   createdAt: string;
 }
 
@@ -192,6 +197,10 @@ export interface Order {
   gstPercent?: number | null;
   courierName?: string | null;
   trackingNumber?: string | null;
+  /** Admin list: the parcel booked through Shiprocket, if any. */
+  shipments?: { id: string; status: ShipmentStatus; awb: string | null; labelUrl: string | null; lastError: string | null }[];
+  /** Buyer views: where the parcel is. */
+  shipment?: PublicShipment | null;
   user?: { name: string; email: string };
   createdAt: string;
   updatedAt: string;
@@ -351,3 +360,92 @@ export interface ActivityRow {
   ref: string | null;
 }
 export interface ActivityActor { id: string; name: string }
+
+// ---------- Courier shipments (Shiprocket) ----------
+export type { CourierOption, ShipmentEventRow, ShipmentProblem, ShipmentStatus, ShippingProvider };
+
+export interface PublicShipment {
+  status: ShipmentStatus;
+  statusLabel: string;
+  courierName: string | null;
+  awb: string;
+  trackUrl: string | null;
+  etd: string | null;
+  deliveredAt: string | null;
+  events: ShipmentEventRow[];
+}
+
+export interface AdminShipment {
+  id: string;
+  orderId: string;
+  active: boolean;
+  attempt: number;
+  awb: string | null;
+  courierId: number | null;
+  courierName: string | null;
+  status: ShipmentStatus;
+  statusLabel: string;
+  providerStatus: string | null;
+  weightGrams: number;
+  lengthCm: number;
+  breadthCm: number;
+  heightCm: number;
+  shippingCharge: number | null;
+  labelUrl: string | null;
+  manifestUrl: string | null;
+  trackUrl: string | null;
+  pickupScheduledAt: string | null;
+  etd: string | null;
+  deliveredAt: string | null;
+  returnedAt: string | null;
+  ndrReason: string | null;
+  ndrAttempts: number;
+  ndrAction: string | null;
+  ndrActionAt: string | null;
+  codRemittedAt: string | null;
+  codRemittedAmount: number | null;
+  resolvedAt: string | null;
+  lastError: string | null;
+  lastEventAt: string | null;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  problem: ShipmentProblem | null;
+  events?: ShipmentEventRow[];
+}
+
+export interface ShipmentListRow extends AdminShipment {
+  order: { id: string; invoiceId: number; paymentMethod: string; paymentStatus: "PAID" | "UNPAID"; orderStatus: OrderStatus; amount: number; customer: string; phone: string; pincode: string };
+}
+
+export interface ShippingSettings {
+  provider: ShippingProvider;
+  pickupLocation: string | null;
+  pickupPincode: string | null;
+  defaultWeightGrams: number;
+  packagingWeightGrams: number;
+  defaultLengthCm: number | string;
+  defaultBreadthCm: number | string;
+  defaultHeightCm: number | string;
+  autoShipOnReady: boolean;
+  checkServiceability: boolean;
+  shiprocketConfigured: boolean;
+  webhookConfigured: boolean;
+  cronConfigured: boolean;
+}
+
+export interface CodPending {
+  count: number;
+  amount: number;
+  rows: { id: string; awb: string | null; courierName: string | null; deliveredAt: string | null; order: { id: string; invoiceId: number; amount: number } }[];
+}
+
+export interface ShippingCostReport {
+  from: string;
+  to: string;
+  shipments: number;
+  cost: number;
+  priced: number;
+  charged: number;
+  returned: number;
+  byCourier: { courier: string; shipments: number; cost: number; priced: number; charged: number; returned: number }[];
+}

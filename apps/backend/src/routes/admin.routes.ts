@@ -50,10 +50,22 @@ import {
   UpdateUserStatusSchema,
 } from "@ecommerce/shared-types";
 import { ActivityQuerySchema, BulkOrderStatusSchema, BulkProductsApplySchema, BulkProductsPreviewSchema, NewOrdersQuerySchema } from "@ecommerce/shared-types";
+import {
+  BulkCreateShipmentsSchema,
+  CodRemittanceImportSchema,
+  CourierQuerySchema,
+  CreateShipmentSchema,
+  NdrActionSchema,
+  ResolveShipmentSchema,
+  ShipmentsQuerySchema,
+  ShippingCostQuerySchema,
+  UpdateShippingSettingSchema,
+} from "@ecommerce/shared-types";
 import { ReportCodQuerySchema, ReportCodUnreconciledQuerySchema, ReportCustomersQuerySchema, ReportGstQuerySchema, ReportOrdersExportQuerySchema } from "@ecommerce/shared-types";
 import { AdminController as C } from "../controllers/admin.controller";
 import { ReportsController as R } from "../controllers/reports.controller";
 import { AdminToolsController as T } from "../controllers/admin-tools.controller";
+import { ShippingController as S } from "../controllers/shipping.controller";
 import { AuthController } from "../controllers/auth.controller";
 import { authenticate } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
@@ -135,6 +147,24 @@ router.get("/orders", validate({ query: AdminOrdersQuerySchema }), C.getOrders);
 router.get("/orders/print", validate({ query: PrintOrdersQuerySchema }), C.getOrdersForPrint);
 router.put("/orders/:id/shipment", validate({ ...id, body: UpdateShipmentSchema }), C.updateShipment);
 router.put("/orders/:id/status", validate({ ...id, body: UpdateOrderStatusSchema }), C.updateOrderStatus);
+
+// 8b. Courier booking (Shiprocket)
+router.get("/shipping/settings", S.getSettings);
+router.put("/shipping/settings", validate({ body: UpdateShippingSettingSchema }), S.updateSettings);
+router.get("/orders/:id/shipments", validate(id), S.orderShipments);
+router.get("/orders/:id/couriers", validate({ ...id, query: CourierQuerySchema }), S.couriers);
+router.post("/orders/:id/shipments", validate({ ...id, body: CreateShipmentSchema }), S.createShipment);
+router.get("/shipments", validate({ query: ShipmentsQuerySchema }), S.list);
+router.post("/shipments/bulk", validate({ body: BulkCreateShipmentsSchema }), S.bulkCreate);
+router.post("/shipments/sync-due", S.syncDue);
+router.get("/shipments/cod-pending", S.codPending);
+router.post("/shipments/cod-remittance", validate({ body: CodRemittanceImportSchema }), S.importCod);
+router.post("/shipments/:id/cancel", validate(id), S.cancel);
+router.post("/shipments/:id/sync", validate(id), S.sync);
+router.post("/shipments/:id/manifest", validate(id), S.manifest);
+router.post("/shipments/:id/ndr", validate({ ...id, body: NdrActionSchema }), S.ndr);
+router.post("/shipments/:id/resolve", validate({ ...id, body: ResolveShipmentSchema }), S.resolve);
+router.get("/reports/shipping-cost", validate({ query: ShippingCostQuerySchema }), S.cost);
 
 // 9. Promotions, flash sale, coupons, shipping
 router.get("/flash-sale", C.getFlashSale);

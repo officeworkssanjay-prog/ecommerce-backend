@@ -3,6 +3,7 @@ import { ImageUrlSchema, PhoneSchema, RoleEnum } from "./auth";
 import { emptyToUndefined } from "./common";
 import { OrderStatusEnum, PaymentStatusEnum } from "./order";
 import { ProductTypeEnum } from "./product";
+import { productParcelShape } from "./shipping";
 
 // ---------- building blocks ----------
 const name = (label = "Name", max = 120) =>
@@ -186,6 +187,7 @@ const productShape = z.object({
   seoTitle: optionalText(70),
   seoDescription: optionalText(300),
   status: bool.default(true),
+  ...productParcelShape,
   // Extra photos and option groups. Left out = unchanged; [] = remove all.
   gallery: z.array(requiredImage).max(8, "At most 8 extra photos").optional(),
   variants: z.array(ProductVariantInputSchema).max(5, "At most 5 option groups").refine(uniqueNames, "Option names must be different from each other").optional(),

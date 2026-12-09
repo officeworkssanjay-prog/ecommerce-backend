@@ -28,6 +28,8 @@ export interface DashboardSummary {
     pendingReviews: number;
     pendingComments: number;
     stockAlerts: number;
+    /** Parcels that failed delivery, came back, got lost or are stuck in booking. */
+    shippingProblems?: number;
   };
   timeZone: string;
 }

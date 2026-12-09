@@ -3,6 +3,7 @@ import type { AuditChanges } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
 import type { AuditEntry } from "./audit.service";
 import { restockOrder } from "./checkout.service";
+import { releaseShipmentForCancel } from "./shipment.service";
 
 /** Orders move forward through fulfilment; the only way out of the flow early is CANCELED. */
 export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -27,6 +28,15 @@ export const statusLabel = (s: string) => {
 };
 
 type StatusInput = { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus };
+export interface StatusOptions {
+  /**
+   * The courier brought the parcel back (RTO), so a shipped order may be cancelled. Only the shipment
+   * service passes this; people cannot cancel an order that is with the courier.
+   */
+  returnedToSeller?: boolean;
+}
+/** Where a parcel that came back may still be in the order flow. */
+const RETURNABLE: OrderStatus[] = ["PROCESSED_AND_READY_TO_SHIP", "DROPPED_OFF", "SHIPPED", "OUT_FOR_DELIVERY"];
 
 export async function changeOrderStatus(orderId: string, input: StatusInput) {
   return (await applyOrderStatus(orderId, input)).order;
@@ -35,8 +45,12 @@ export async function changeOrderStatus(orderId: string, input: StatusInput) {
 /** Like changeOrderStatus, and also says what the order looked like before and whether anything changed. */
 export async function applyOrderStatus(
   orderId: string,
-  input: StatusInput
+  input: StatusInput,
+  options: StatusOptions = {}
 ): Promise<{ order: Order; before: { invoiceId: number; orderStatus: OrderStatus; paymentStatus: PaymentStatus }; changed: boolean }> {
+  // A parcel booked with the courier is cancelled there first; one already picked up blocks the cancel.
+  if (input.orderStatus === "CANCELED" && !options.returnedToSeller) await releaseShipmentForCancel(orderId);
+
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw AppError.notFound("Order not found");
@@ -44,7 +58,8 @@ export async function applyOrderStatus(
     const data: { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus } = {};
 
     if (input.orderStatus && input.orderStatus !== order.orderStatus) {
-      if (!ORDER_TRANSITIONS[order.orderStatus].includes(input.orderStatus)) {
+      const returned = options.returnedToSeller && input.orderStatus === "CANCELED" && RETURNABLE.includes(order.orderStatus);
+      if (!returned && !ORDER_TRANSITIONS[order.orderStatus].includes(input.orderStatus)) {
         throw AppError.conflict(`An order that is ${label(order.orderStatus)} cannot be moved to ${label(input.orderStatus)}`);
       }
       if (awaitsOnlinePayment(order) && input.orderStatus !== "CANCELED") {

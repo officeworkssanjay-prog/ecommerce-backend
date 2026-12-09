@@ -20,7 +20,7 @@ export function OrderDetail({ order }: { order: Order }) {
       </div>
 
       <OrderTimeline status={order.orderStatus} />
-      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} />
+      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} shipment={order.shipment} />
 
       <ul className="divide-y divide-sand rounded-xl border border-sand bg-white">
         {order.orderProducts.map((p) => (

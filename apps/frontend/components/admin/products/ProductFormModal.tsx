@@ -51,9 +51,16 @@ const blank = {
   seoTitle: "",
   seoDescription: "",
   status: true,
+  weightGrams: "",
+  lengthCm: "",
+  breadthCm: "",
+  heightCm: "",
   gallery: [],
   variants: [],
 } as unknown as Values;
+
+/** Decimal columns arrive as text ("8.0"); the form shows plain numbers, empty when unset. */
+const cmInput = (v?: number | string | null) => (v === null || v === undefined || v === "" ? "" : Number(v));
 
 const dateInput = (v?: string | null) => (v ? v.slice(0, 10) : "");
 
@@ -78,6 +85,10 @@ function fromProduct(p: Product): Values {
     seoTitle: p.seoTitle ?? "",
     seoDescription: p.seoDescription ?? "",
     status: p.status,
+    weightGrams: p.weightGrams ?? "",
+    lengthCm: cmInput(p.lengthCm),
+    breadthCm: cmInput(p.breadthCm),
+    heightCm: cmInput(p.heightCm),
     gallery: galleryOf(p),
     variants: variantsOf(p),
   } as unknown as Values;
@@ -236,6 +247,17 @@ export function ProductFormModal({ open, product, options, onClose, onSaved }: {
           <Input label="Offer starts" type="date" {...register("offerStartDate")} error={msg("offerStartDate")} />
           <Input label="Offer ends" type="date" {...register("offerEndDate")} error={msg("offerEndDate")} />
         </div>
+
+        <fieldset className="flex flex-col gap-3 rounded-md border border-sand p-4">
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-ink/70">Parcel size (one piece)</legend>
+          <p className="text-xs text-ink/55">Used to book couriers. Leave empty to use the default box from the shipping settings. A single piece with all three sides ships in its own size.</p>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Input label="Weight (g)" type="number" step="1" min="1" {...register("weightGrams")} error={msg("weightGrams")} />
+            <Input label="Length (cm)" type="number" step="0.1" min="0.5" {...register("lengthCm")} error={msg("lengthCm")} />
+            <Input label="Breadth (cm)" type="number" step="0.1" min="0.5" {...register("breadthCm")} error={msg("breadthCm")} />
+            <Input label="Height (cm)" type="number" step="0.1" min="0.5" {...register("heightCm")} error={msg("heightCm")} />
+          </div>
+        </fieldset>
 
         <VariantsField control={control} register={register} setValue={setValue} errors={errors} hiddenIds={hiddenIds} />
 

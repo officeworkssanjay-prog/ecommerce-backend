@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { ProductFilterInput, mergeStoreContent } from "@ecommerce/shared-types";
 import { env } from "../config/env";
 import { AppError } from "../utils/errors";
-import { checkPincode } from "../services/pincode.service";
+import { deliveryCheck } from "../services/delivery-check.service";
 import { findPlace } from "../services/pincode-place.service";
 import { SalePrice, activeSalePrices, withSalePrice } from "../services/flash-sale.service";
 import { effectivePriceCents } from "../services/pricing.service";
@@ -519,7 +519,7 @@ export class StorefrontController {
 
   /** Delivery check for a pincode. `configured: false` means the store does not restrict delivery areas. */
   static async checkPincode(req: Request, res: Response) {
-    const result = await checkPincode(prisma, req.params.pincode);
+    const result = await deliveryCheck(req.params.pincode);
     return res.json({ success: true, data: result });
   }
 

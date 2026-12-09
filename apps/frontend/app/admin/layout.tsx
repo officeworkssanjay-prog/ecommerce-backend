@@ -27,6 +27,7 @@ import {
   MessageSquare,
   MessagesSquare,
   Package,
+  PackageCheck,
   PanelBottom,
   PanelTop,
   Settings,
@@ -60,6 +61,7 @@ const NAV = [
     group: "Sales",
     items: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
+      { href: "/admin/shipments", label: "Parcels", icon: PackageCheck },
       { href: "/admin/users", label: "Customers", icon: Users },
       { href: "/admin/chat", label: "Customer chat", icon: MessagesSquare },
       { href: "/admin/reviews", label: "Reviews", icon: Star },

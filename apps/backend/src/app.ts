@@ -13,6 +13,7 @@ import adminRoutes from "./routes/admin.routes";
 import userRoutes from "./routes/user.routes";
 import chatRoutes from "./routes/chat.routes";
 import uploadRoutes from "./routes/upload.routes";
+import shippingRoutes from "./routes/shipping.routes";
 
 export const app = express();
 
@@ -64,6 +65,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/shipping", shippingRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

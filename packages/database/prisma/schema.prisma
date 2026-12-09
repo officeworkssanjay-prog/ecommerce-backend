@@ -206,6 +206,11 @@ model Product {
   status           Boolean               @default(true)
   seoTitle         String?
   seoDescription   String?               @db.Text
+  // Parcel size for courier booking. Empty = the default box in ShippingSetting.
+  weightGrams      Int?
+  lengthCm         Decimal?              @db.Decimal(6, 1)
+  breadthCm        Decimal?              @db.Decimal(6, 1)
+  heightCm         Decimal?              @db.Decimal(6, 1)
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 
@@ -305,6 +310,7 @@ model Order {
   user           User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   orderProducts  OrderProduct[]
   transaction    Transaction?
+  shipments      Shipment[]
 
   @@index([userId, createdAt])
   @@index([createdAt])
@@ -375,6 +381,126 @@ model ShippingRule {
   status    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// 4b. COURIER SHIPMENTS (Shiprocket)
+// ==========================================
+
+/// Where a parcel is, in the store's own words. Courier-specific labels are kept in providerStatus.
+enum ShipmentStatus {
+  NEW              // Order created at the courier aggregator, no AWB yet
+  AWB_ASSIGNED     // Courier chosen and AWB number issued
+  PICKUP_SCHEDULED
+  IN_TRANSIT       // Picked up and moving
+  OUT_FOR_DELIVERY
+  UNDELIVERED      // Delivery attempt failed (NDR); waits for re-attempt or return
+  RTO_INITIATED    // Coming back to the store
+  RTO_DELIVERED    // Back at the store
+  DELIVERED
+  CANCELED
+  LOST             // Lost or damaged in transit
+}
+
+/// One parcel sent through a courier aggregator. An order has at most one active shipment;
+/// a new one can be made after the previous one was cancelled or came back.
+model Shipment {
+  id                 String          @id @default(uuid())
+  orderId            String
+  provider           String          @default("SHIPROCKET")
+  active             Boolean         @default(true)
+  attempt            Int             @default(1)     // 2 = second shipment of the same order
+  providerOrderId    String?         // Shiprocket order_id
+  providerShipmentId String?         // Shiprocket shipment_id
+  awb                String?         @unique
+  courierId          Int?
+  courierName        String?
+  status             ShipmentStatus  @default(NEW)
+  providerStatus     String?         // Last status label as the courier reported it
+  weightGrams        Int
+  lengthCm           Decimal         @db.Decimal(6, 1)
+  breadthCm          Decimal         @db.Decimal(6, 1)
+  heightCm           Decimal         @db.Decimal(6, 1)
+  shippingCharge     Decimal?        @db.Decimal(12, 2) // What the courier charges the store (estimate at booking)
+  labelUrl           String?         @db.Text
+  manifestUrl        String?         @db.Text
+  trackUrl           String?         @db.Text
+  pickupScheduledAt  DateTime?
+  pickupToken        String?
+  etd                DateTime?       // Expected delivery date
+  deliveredAt        DateTime?
+  returnedAt         DateTime?
+  ndrReason          String?
+  ndrAttempts        Int             @default(0)
+  ndrAction          String?         // "re-attempt" or "return", as last requested by the admin
+  ndrActionAt        DateTime?
+  codRemittedAt      DateTime?
+  codRemittedAmount  Decimal?        @db.Decimal(12, 2)
+  codRemittanceRef   String?         // UTR / CRF id from the courier's remittance report
+  resolvedAt         DateTime?       // Admin marked a problem (return, loss, refund) as handled
+  lastError          String?         // Last failed step, shown to the admin
+  lastEventAt        DateTime?
+  lastSyncedAt       DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  order              Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  events             ShipmentEvent[]
+
+  @@index([orderId])
+  @@index([status, active])
+  @@index([lastSyncedAt])
+}
+
+/// One tracking scan or status update. Never edited; duplicates are dropped by dedupeKey.
+model ShipmentEvent {
+  id             String          @id @default(uuid())
+  shipmentId     String
+  status         ShipmentStatus?
+  providerStatus String
+  activity       String?
+  location       String?
+  occurredAt     DateTime
+  source         String          // "webhook", "sync" or "admin"
+  dedupeKey      String          @unique
+  createdAt      DateTime        @default(now())
+
+  shipment       Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, occurredAt])
+}
+
+/// Single row (id "main"): how parcels are booked. Credentials stay in the server environment.
+model ShippingSetting {
+  id                   String   @id @default("main")
+  provider             String   @default("MANUAL") // "MANUAL" or "SHIPROCKET"
+  pickupLocation       String?  // Pickup address nickname as saved in Shiprocket
+  pickupPincode        String?
+  defaultWeightGrams   Int      @default(250)      // Per piece, when the product has no weight
+  packagingWeightGrams Int      @default(100)      // Box and padding, added once per parcel
+  defaultLengthCm      Decimal  @default(15) @db.Decimal(6, 1)
+  defaultBreadthCm     Decimal  @default(12) @db.Decimal(6, 1)
+  defaultHeightCm      Decimal  @default(6) @db.Decimal(6, 1)
+  autoShipOnReady      Boolean  @default(false)    // Book the parcel when an order is marked ready to ship
+  checkServiceability  Boolean  @default(false)    // Ask Shiprocket whether a pincode is served at checkout
+  updatedAt            DateTime @updatedAt
+}
+
+/// Short-lived API tokens of outside services, shared by every server instance.
+model IntegrationToken {
+  id        String   @id // e.g. "shiprocket"
+  token     String   @db.Text
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+}
+
+/// Shiprocket's answer for a delivery pincode, kept for a few days.
+model PincodeServiceability {
+  pincode      String   @id
+  prepaid      Boolean
+  cod          Boolean
+  deliveryDays Int?
+  checkedAt    DateTime @default(now())
 }
 
 // ==========================================

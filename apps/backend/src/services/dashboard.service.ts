@@ -1,4 +1,5 @@
 import { prisma, Prisma, OrderStatus, Role } from "@ecommerce/database";
+import { shippingProblemCount } from "./shipment.service";
 
 /** Products with this many pieces or fewer (but more than 0) count as low on stock. */
 export const LOW_STOCK_AT = 5;
@@ -84,7 +85,7 @@ export async function dashboardSummary() {
   });
 
   const staleBefore = new Date(Date.now() - STALE_PENDING_HOURS * 60 * 60 * 1000);
-  const [totalUsers, totalProducts, totalOrders, statusRows, outOfStock, lowStock, stalePending, unreadMessages, unseenChats, pendingReviews, pendingComments, stockAlerts] =
+  const [totalUsers, totalProducts, totalOrders, statusRows, outOfStock, lowStock, stalePending, unreadMessages, unseenChats, pendingReviews, pendingComments, stockAlerts, shippingProblems] =
     await Promise.all([
       prisma.user.count({ where: { role: Role.USER } }),
       prisma.product.count({ where: { status: true } }),
@@ -98,6 +99,7 @@ export async function dashboardSummary() {
       prisma.productReview.count({ where: { status: false } }),
       prisma.blogComment.count({ where: { status: false } }),
       prisma.stockAlert.count({ where: { notifiedAt: null } }),
+      shippingProblemCount(),
     ]);
 
   const statusCounts = Object.fromEntries(Object.values(OrderStatus).map((s) => [s, 0])) as Record<OrderStatus, number>;
@@ -132,6 +134,7 @@ export async function dashboardSummary() {
       pendingReviews,
       pendingComments,
       stockAlerts,
+      shippingProblems,
     },
     timeZone: tz,
   };

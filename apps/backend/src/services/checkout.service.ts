@@ -3,7 +3,7 @@ import { CheckoutInput, VerifyPaymentInput } from "@ecommerce/shared-types";
 import { AppError } from "../utils/errors";
 import { Db, fromCents, priceOrder, syncProductStock, toCents, wantedOptions } from "./pricing.service";
 import { assertPaymentMethod, gatewayTerms, getPaymentAvailability } from "./payment-methods";
-import { checkPincode } from "./pincode.service";
+import { deliveryCheck, type DeliveryCheck } from "./delivery-check.service";
 import { createGatewayOrder, verifyPaymentSignature } from "./razorpay.service";
 
 async function getGatewayTerms(storeCurrency: string) {
@@ -57,11 +57,13 @@ export class CheckoutService {
     const available = await getPaymentAvailability(prisma);
     assertPaymentMethod(input.paymentMethod, available);
     const gateway = input.paymentMethod === "RAZORPAY" ? await getGatewayTerms(currencyName) : null;
+    // Asked before the transaction: it may call the courier, which must not hold database locks.
+    const area = await deliveryCheck(address.zipCode);
 
     let order: Awaited<ReturnType<typeof CheckoutService.createOrderTx>> | null = null;
     for (let attempt = 0; attempt < 5 && !order; attempt++) {
       try {
-        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon, gstPercent, available.online);
+        order = await CheckoutService.createOrderTx(userId, input, address, currencyName, currencyIcon, gstPercent, available.online, area);
       } catch (err) {
         if (!isInvoiceCollision(err) || attempt === 4) throw err;
       }
@@ -107,7 +109,8 @@ export class CheckoutService {
     currencyName: string,
     currencyIcon: string,
     gstPercent: number | null,
-    onlineAvailable: boolean
+    onlineAvailable: boolean,
+    area: DeliveryCheck
   ) {
     return prisma.$transaction(async (tx) => {
       const priced = await priceOrder(tx, {
@@ -120,8 +123,7 @@ export class CheckoutService {
         giftWrap: input.giftWrap,
       });
 
-      // Delivery area (only enforced once the store has configured pincodes)
-      const area = await checkPincode(tx, address.zipCode);
+      // Delivery area (only enforced once the store has configured pincodes or courier checks)
       if (area.configured) {
         if (!area.serviceable) throw AppError.badRequest(`Sorry, we do not deliver to pincode ${address.zipCode} yet`);
         if (input.paymentMethod === "COD" && !area.codAvailable) {

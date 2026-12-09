@@ -77,11 +77,14 @@ function sanitiseChanges(changes: AuditChanges | null | undefined): AuditChanges
 }
 
 /** Never throws: an audit failure is logged and the admin request still succeeds. */
-export async function audit(req: Request, entries: AuditEntry | AuditEntry[]): Promise<void> {
+/** Who did it: a request (signed-in admin), or null for the system (courier updates, scheduled jobs). */
+export type AuditActor = { user?: Request["user"]; ip?: string | null } | null;
+
+export async function audit(req: AuditActor, entries: AuditEntry | AuditEntry[]): Promise<void> {
   try {
     const list = Array.isArray(entries) ? entries : [entries];
     if (!list.length) return;
-    const base = { actorId: req.user?.id ?? null, actorName: req.user?.name ?? "System", ip: req.ip ?? null };
+    const base = { actorId: req?.user?.id ?? null, actorName: req?.user?.name ?? "System", ip: req?.ip ?? null };
     const rows: Prisma.AuditLogCreateManyInput[] = list.map((e) => {
       const changes = sanitiseChanges(e.changes);
       return {

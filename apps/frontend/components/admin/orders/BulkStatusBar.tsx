@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Printer } from "lucide-react";
+import { Printer, Truck } from "lucide-react";
+import { BULK_SHIP_MAX, type BulkShipResult } from "@ecommerce/shared-types";
 import { api, errorMessage } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { printUrl } from "@/lib/invoice";
@@ -11,6 +12,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { useFeedback } from "@/components/ui/Feedback";
 import { Select } from "@/components/ui/Field";
 import { BulkResultModal } from "./BulkResultModal";
+import { useShippingSettings } from "@/components/admin/shipping/useShippingSettings";
 import { ORDER_STATUSES, nextStatuses } from "./transitions";
 
 /** Same limit as BULK_ORDER_MAX in @ecommerce/shared-types (the server enforces it). */
@@ -33,6 +35,8 @@ export function BulkStatusBar({ selected, onClear, onApplied }: { selected: Orde
   const [payment, setPayment] = useState<"" | "PAID">("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BulkOrderStatusResult | null>(null);
+  const [shipping, setShipping] = useState(false);
+  const { shiprocket } = useShippingSettings();
 
   const n = selected.length;
   if (n === 0 && !result) return null;
@@ -85,6 +89,28 @@ export function BulkStatusBar({ selected, onClear, onApplied }: { selected: Orde
     }
   };
 
+  const ship = async () => {
+    const ready = selected.filter((o) => o.orderStatus === "PROCESSED_AND_READY_TO_SHIP" && !(o.shipments?.length ?? 0)).length;
+    const ok = await confirm({
+      title: `Book ${orders(n)} with Shiprocket?`,
+      message: `${ready === n ? `All ${orders(n)} are` : `${ready} of ${n} are`} ready to ship and not booked yet; each gets Shiprocket’s recommended courier, a pickup and a label. The others will be skipped and listed. This can take a few seconds per order.`,
+      confirmLabel: "Book parcels",
+    });
+    if (!ok) return;
+    setShipping(true);
+    try {
+      const { data } = await api.post<BulkShipResult>("/admin/shipments/bulk", { ids: selected.map((o) => o.id) });
+      if (data.failed.length === 0) toast.success(`Booked ${orders(data.shipped)}`);
+      else setResult({ updated: data.shipped, unchanged: 0, failed: data.failed });
+      for (const w of data.warnings) toast.info(`#${w.invoiceId}: ${w.message}`);
+      onApplied(data.failed.map((f) => f.id));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setShipping(false);
+    }
+  };
+
   return (
     <>
       {n > 0 && (
@@ -115,6 +141,16 @@ export function BulkStatusBar({ selected, onClear, onApplied }: { selected: Orde
           <Button onClick={() => void apply()} disabled={!status && !payment} loading={busy}>
             Apply
           </Button>
+          {shiprocket &&
+            (n > BULK_SHIP_MAX ? (
+              <p role="status" className="text-sm text-danger">
+                Select at most {BULK_SHIP_MAX} orders to book
+              </p>
+            ) : (
+              <Button variant="outline" icon={<Truck className="h-4 w-4" aria-hidden />} loading={shipping} onClick={() => void ship()}>
+                Book with Shiprocket
+              </Button>
+            ))}
           {n > MAX_PRINT ? (
             <p role="status" className="text-sm text-danger">
               Select at most {MAX_PRINT} orders to print

@@ -20,7 +20,7 @@ export const TrackResult = forwardRef<HTMLDivElement, { order: TrackedOrder }>(f
         </div>
       </div>
 
-      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} />
+      <CourierInfo courierName={order.courierName} trackingNumber={order.trackingNumber} shipment={order.shipment} />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <section aria-labelledby="track-progress" className="rounded-sm border border-sand bg-white p-6 shadow-card">
