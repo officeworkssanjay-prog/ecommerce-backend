@@ -8,7 +8,7 @@ interface PageProps {
 /** Page title/description come from the product itself; falls back to the root defaults if the API is unreachable. */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const origin = process.env.BACKEND_ORIGIN || "http://localhost:5000";
+  const origin = process.env.BACKEND_ORIGIN || "http://localhost:1994";
   try {
     const res = await fetch(`${origin}/api/storefront/products/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
     if (!res.ok) return { title: "Product" };

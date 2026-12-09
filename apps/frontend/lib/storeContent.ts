@@ -8,7 +8,7 @@ const FALLBACK: StoreInfo = { siteName: "Sawariya Jewels", content: DEFAULT_STOR
 /** Admin-edited texts, read once per request so edits show at once. The defaults are used if the API is unreachable. */
 export const getStoreInfo = cache(async (): Promise<StoreInfo> => {
   await connection();
-  const origin = process.env.BACKEND_ORIGIN || "http://localhost:5000";
+  const origin = process.env.BACKEND_ORIGIN || "http://localhost:1994";
   try {
     const res = await fetch(`${origin}/api/storefront/content`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!res.ok) return FALLBACK;

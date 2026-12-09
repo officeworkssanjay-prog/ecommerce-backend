@@ -6,7 +6,7 @@ import type { NextRequest } from "next/server";
  *  - /account, /checkout : need a login cookie (the API still verifies it on every call)
  *  - /admin              : the session is verified with the API and must belong to an ADMIN
  */
-const BACKEND_ORIGIN = process.env.BACKEND_ORIGIN || "http://localhost:5000";
+const BACKEND_ORIGIN = process.env.BACKEND_ORIGIN || "http://localhost:1994";
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

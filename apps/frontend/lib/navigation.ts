@@ -9,7 +9,7 @@ const EMPTY: Navigation = { header: [], footer: { columns: [], settings: null } 
  */
 export async function getNavigation(): Promise<Navigation> {
   await connection();
-  const origin = process.env.BACKEND_ORIGIN || "http://localhost:5000";
+  const origin = process.env.BACKEND_ORIGIN || "http://localhost:1994";
   try {
     const res = await fetch(`${origin}/api/storefront/navigation`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!res.ok) return EMPTY;
